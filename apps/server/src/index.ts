@@ -5,11 +5,13 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { BridgeRequest, BridgeResponse, ConnectedFile } from '@pholly/figma-protocol';
+import type { AgentEvent, BridgeRequest, BridgeResponse, ConnectedFile } from '@pholly/figma-protocol';
 import { tools } from './tools.js';
 import { validateToolArguments } from './validate.js';
 import { nextLiveness, registerConnectedFile, unregisterConnectedFile, type ConnectedTarget } from './registry.js';
-import { formatToolResult } from './content.js';
+import { formatToolResult, type McpToolResult } from './content.js';
+import { loadLlmConfig } from './config.js';
+import { runAgent, trimHistory, type ChatMessage } from './agent.js';
 import { materializeAssetBundle, materializeScreenshotBundle } from './assets.js';
 import { bridgeMac, getOrCreateToken, isReservedFileKey, macMatches, readyMac, tokenMatches } from './token.js';
 import { stampPlugin } from './setup.js';
@@ -76,8 +78,12 @@ function runSetup(): boolean {
 if (!runSetup()) {
   const port = Number(process.env.PHOLLY_PORT ?? 1995);
   const token = getOrCreateToken();
+  const llmConfig = loadLlmConfig();
+  if (!llmConfig) console.error('pholly-figma-mcp: in-plugin assistant disabled; set PHOLLY_LLM_BASE_URL, PHOLLY_LLM_MODEL, and PHOLLY_LLM_API_KEY (or use config.json).');
   const files = new Map<string, ConnectedTarget<WebSocket>>();
   const pending = new Map<string, PendingRpc>();
+  type AgentSession = { history: ChatMessage[]; generation: number; active?: { id: string; controller: AbortController } };
+  const agentSessions = new Map<WebSocket, AgentSession>();
   const timeoutMs = Number(process.env.PHOLLY_TIMEOUT ?? 30_000);
   const pingMs = Number(process.env.PHOLLY_WS_PING_MS ?? 15_000);
   let resolveMode: (mode: BridgeMode) => void = () => {};
@@ -175,6 +181,95 @@ if (!runSetup()) {
         resolve({ id, ok: false, error: { code: 'PLUGIN_DISCONNECTED', message: 'The Figma plugin connection closed before the request was sent.' } });
       }
     });
+  }
+  async function executeBridgeTool(name: string, args: Record<string, unknown>, fileKey: string | undefined): Promise<McpToolResult> {
+    const tool = tools.find(candidate => candidate.name === name);
+    if (!tool) return formatToolResult(name, { id: '', ok: false, error: { code: 'UNKNOWN_TOOL', message: `Unknown tool: ${String(name)}` } });
+    const invalid = validateToolArguments(tool.inputSchema as { type?: string; properties?: Record<string, any>; required?: string[] }, args);
+    if (invalid) return formatToolResult(name, { id: '', ok: false, error: { code: 'INVALID_ARGUMENTS', message: invalid } });
+    let params = args;
+    if (name === 'create_image') {
+      try { params = { ...args, src: await inlineImageSource(args.src) }; }
+      catch (error) { return formatToolResult(name, { id: '', ok: false, error: { code: 'IMAGE_FETCH_FAILED', message: error instanceof Error ? error.message : String(error) } }); }
+    }
+    let out = await rpc({ method: name, fileKey, params });
+    if (name === 'export_selection_assets' && out.ok) {
+      try { out = { ...out, result: await materializeAssetBundle(out.result, args.outputDir) }; }
+      catch (error) { out = { id: out.id, ok: false, error: { code: 'ASSET_WRITE_FAILED', message: error instanceof Error ? error.message : String(error) } }; }
+    }
+    if (name === 'save_screenshots' && out.ok) {
+      try { out = { ...out, result: await materializeScreenshotBundle(out.result, args.outputDir) }; }
+      catch (error) { out = { id: out.id, ok: false, error: { code: 'ASSET_WRITE_FAILED', message: error instanceof Error ? error.message : String(error) } }; }
+    }
+    return formatToolResult(name, out);
+  }
+  function agentSession(socket: WebSocket): AgentSession {
+    const existing = agentSessions.get(socket);
+    if (existing) return existing;
+    const session: AgentSession = { history: [], generation: 0 };
+    agentSessions.set(socket, session);
+    return session;
+  }
+  function sendAgentEvent(socket: WebSocket, id: string, event: AgentEvent): void {
+    sendToSocket(socket, JSON.stringify({ type: 'agent', id, event }));
+  }
+  function handleAgentMessage(socket: WebSocket, key: string, msg: any): boolean {
+    if (msg.type !== 'prompt' && msg.type !== 'prompt-cancel' && msg.type !== 'prompt-reset') return false;
+    if (!key || files.get(key)?.socket !== socket) {
+      const id = typeof msg.id === 'string' ? msg.id : '';
+      sendAgentEvent(socket, id, { kind: 'error', code: 'UNAUTHORIZED', message: 'Connect the plugin before prompting.' });
+      return true;
+    }
+    const session = agentSession(socket);
+    if (msg.type === 'prompt-reset') {
+      session.generation++;
+      session.active?.controller.abort();
+      session.active = undefined;
+      session.history = [];
+      return true;
+    }
+    if (msg.type === 'prompt-cancel') {
+      if (session.active && (!msg.id || msg.id === session.active.id)) session.active.controller.abort();
+      return true;
+    }
+    const id = typeof msg.id === 'string' && msg.id ? msg.id.slice(0, 64) : '';
+    const text = typeof msg.text === 'string' ? msg.text.trim() : '';
+    if (!id) {
+      sendAgentEvent(socket, '', { kind: 'error', code: 'INVALID_PROMPT', message: 'A prompt id is required.' });
+      return true;
+    }
+    if (!text || text.length > 8000) {
+      sendAgentEvent(socket, id, { kind: 'error', code: 'INVALID_PROMPT', message: 'Prompts must be between 1 and 8,000 characters.' });
+      return true;
+    }
+    if (!llmConfig) {
+      sendAgentEvent(socket, id, { kind: 'error', code: 'AGENT_NOT_CONFIGURED', message: 'Set PHOLLY_LLM_BASE_URL, PHOLLY_LLM_MODEL, and PHOLLY_LLM_API_KEY, then restart the bridge.' });
+      return true;
+    }
+    if (session.active) {
+      sendAgentEvent(socket, id, { kind: 'error', code: 'AGENT_BUSY', message: 'Another prompt is already running for this file.' });
+      return true;
+    }
+    const controller = new AbortController();
+    const generation = session.generation;
+    session.active = { id, controller };
+    void runAgent({
+      config: llmConfig,
+      tools,
+      prompt: text,
+      fileKey: key,
+      history: session.history,
+      signal: controller.signal,
+      executeTool: (name, args) => executeBridgeTool(name, args, key),
+      onEvent: event => sendAgentEvent(socket, id, event)
+    }).then(result => {
+      if (session.generation === generation && !result.stopped) session.history = trimHistory(result.messages.filter(message => message.role !== 'system'));
+    }).catch(error => {
+      sendAgentEvent(socket, id, { kind: 'error', code: 'AGENT_FAILED', message: error instanceof Error ? error.message : String(error) });
+    }).finally(() => {
+      if (session.active?.id === id) session.active = undefined;
+    });
+    return true;
   }
   async function body(req: AsyncIterable<Buffer>): Promise<any> {
     const chunks: Buffer[] = [];
@@ -308,8 +403,10 @@ if (!runSetup()) {
             fileKey: key,
             mac: readyMac(token, pendingHello.nonce, pendingHello.serverNonce, key)
           }));
+          sendToSocket(socket, JSON.stringify({ type: 'agent-info', configured: Boolean(llmConfig), model: llmConfig?.model }));
           return;
         }
+        if (handleAgentMessage(socket, key, msg)) return;
         if (msg.id && pending.has(msg.id)) {
           const waiter = pending.get(msg.id)!;
           clearTimeout(waiter.timer);
@@ -321,6 +418,9 @@ if (!runSetup()) {
       }
     });
     socket.on('close', () => {
+      const session = agentSessions.get(socket);
+      session?.active?.controller.abort();
+      agentSessions.delete(socket);
       unregisterConnectedFile(files, socket, key);
       failPendingFor(socket, 'PLUGIN_DISCONNECTED', 'The Figma plugin disconnected before the request finished.');
     });
@@ -337,10 +437,6 @@ if (!runSetup()) {
     if (q.method === 'tools/call') {
       const name = q.params?.name;
       const args = { ...(q.params?.arguments ?? {}) };
-      const tool = tools.find(candidate => candidate.name === name);
-      if (!tool) return { jsonrpc: '2.0', id: q.id, result: formatToolResult(name, { id: '', ok: false, error: { code: 'UNKNOWN_TOOL', message: `Unknown tool: ${String(name)}` } }) };
-      const invalid = validateToolArguments(tool.inputSchema as { type?: string; properties?: Record<string, any>; required?: string[] }, args);
-      if (invalid) return { jsonrpc: '2.0', id: q.id, result: formatToolResult(name, { id: '', ok: false, error: { code: 'INVALID_ARGUMENTS', message: invalid } }) };
       if (name === 'list_files') {
         const mode = await bridgeMode;
         if (mode === 'rejected') return { jsonrpc: '2.0', id: q.id, result: formatToolResult(name, { id: '', ok: false, error: { code: 'LEADER_UNTRUSTED', message: 'Port is occupied by a process that did not prove it knows the bridge token.' } }) };
@@ -351,20 +447,8 @@ if (!runSetup()) {
         }
         return { jsonrpc: '2.0', id: q.id, result: { content: [{ type: 'text', text: JSON.stringify(connected, null, 2) }] } };
       }
-      if (name === 'create_image') {
-        try { args.src = await inlineImageSource(args.src); }
-        catch (error) { return { jsonrpc: '2.0', id: q.id, result: formatToolResult(name, { id: '', ok: false, error: { code: 'IMAGE_FETCH_FAILED', message: error instanceof Error ? error.message : String(error) } }) }; }
-      }
-      let out = await rpc({ method: name, fileKey: args.fileKey, params: args });
-      if (name === 'export_selection_assets' && out.ok) {
-        try { out = { ...out, result: await materializeAssetBundle(out.result, args.outputDir) }; }
-        catch (error) { out = { id: out.id, ok: false, error: { code: 'ASSET_WRITE_FAILED', message: error instanceof Error ? error.message : String(error) } }; }
-      }
-      if (name === 'save_screenshots' && out.ok) {
-        try { out = { ...out, result: await materializeScreenshotBundle(out.result, args.outputDir) }; }
-        catch (error) { out = { id: out.id, ok: false, error: { code: 'ASSET_WRITE_FAILED', message: error instanceof Error ? error.message : String(error) } }; }
-      }
-      return { jsonrpc: '2.0', id: q.id, result: formatToolResult(name, out) };
+      const fileKeyArg = typeof args.fileKey === 'string' ? args.fileKey : undefined;
+      return { jsonrpc: '2.0', id: q.id, result: await executeBridgeTool(name, args, fileKeyArg) };
     }
     return { jsonrpc: '2.0', id: q.id, error: { code: -32601, message: `Method not found: ${q.method}` } };
   }

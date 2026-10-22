@@ -8,7 +8,7 @@ See [CHANGELOG.md](CHANGELOG.md) for release history.
 
 `0.3.0`. This is the first source release after the security fix pass. npm still serves `0.2.1`; that published package sends the raw bridge token on the WebSocket and follows an unproven local port. Do not install from npm until a release matching this source is published. The changelog calls out the breaking changes.
 
-The source supports MCP stdio, the live plugin bridge, multi-file routing, document/style/variable inspection, common node editing, image creation, component and instance authoring, variable creation and binding, batch edits, declarative tree rendering, gradients, effects, strokes, visibility, search, screenshots, and design-token extraction.
+The source supports MCP stdio, the live plugin bridge, multi-file routing, document/style/variable inspection, common node editing, image creation, component and instance authoring, variable creation and binding, batch edits, declarative tree rendering, gradients, effects, strokes, visibility, search, screenshots, design-token extraction, and an optional in-plugin assistant.
 
 ## Build and run
 
@@ -47,10 +47,44 @@ Codex itself normally uses TOML. Use the same command and arguments in whichever
 
 Your MCP client starts the server automatically. For bridge-only debugging you may run `npm start`; do not also launch a second manual copy unless you are testing follower behavior. The default port is 1995. `/ping` is open; the other endpoints require the bearer token or the plugin handshake. Check the default with `curl http://127.0.0.1:1995/ping`.
 
+## Prompt from Figma
+
+The plugin also has a prompt box, so you can work without switching to the MCP client. The agent loop runs in the local bridge and calls the same tools through the same plugin connection. It uses an OpenAI-compatible `/chat/completions` provider with tool calling.
+
+Set the provider before starting the bridge:
+
+```bash
+export PHOLLY_LLM_BASE_URL="https://api.openai.com/v1"
+export PHOLLY_LLM_API_KEY="sk-..."
+export PHOLLY_LLM_MODEL="gpt-4.1-mini"   # the model must support tool calling
+npm start                               # or restart the MCP client that starts the server
+```
+
+Or write `$XDG_CONFIG_HOME/pholly-figma-mcp/config.json` (fallback `~/.config/pholly-figma-mcp/config.json`, mode `0600`). Environment values override the file:
+
+```json
+{
+  "llm": {
+    "baseUrl": "https://api.openai.com/v1",
+    "apiKey": "sk-...",
+    "model": "gpt-4.1-mini",
+    "maxIterations": 24
+  }
+}
+```
+
+For a local model, point `baseUrl` at its OpenAI-compatible endpoint, for example `http://127.0.0.1:11434/v1` for Ollama. Loopback providers may omit `apiKey`; non-loopback providers require one. Use `config.json` when multiple MCP clients may start the bridge, because the process that owns the port, not every client, serves the plugin.
+
+The plugin shows the model name when connected. Replies render Markdown (headings, lists, tables, code, and links); raw HTML stays text, and links are limited to `http(s)` and `mailto`. One prompt runs per file at a time; the Stop button aborts the current run, and New chat clears the in-memory history. The assistant blocks `delete_nodes`, `undo`, `redo`, `list_files`, `commit_undo`, and `clear_changes`, forces `confirmDelete: false` on `render_design`, and applies the same rule inside `batch`. Screenshots are not sent to the model, so the assistant works from the textual inspection data.
+
+The key stays in the bridge process and config file. It is never stamped into the plugin. The plugin only talks to the local WebSocket; the bridge calls the provider directly.
+
 ## Architecture
 
 ```text
 MCP client ──stdio──> Node server ──WebSocket──> Figma plugin ──> Figma Plugin API
+                           │
+                           └──HTTPS──> OpenAI-compatible provider (optional prompt box)
 ```
 
 The project is MIT licensed. See [SECURITY.md](SECURITY.md) for how to report a vulnerability and [CONTRIBUTING.md](CONTRIBUTING.md) for the development and release process.
@@ -75,8 +109,9 @@ The project is MIT licensed. See [SECURITY.md](SECURITY.md) for how to report a 
 1. Run `npm install && npm run build && npm run setup`.
 2. Import `pholly-figma-plugin/manifest.json` into Figma.
 3. Run the plugin in every file the agent should access.
-4. Restart the MCP client after adding the configuration.
-5. Ask the agent to call `list_files`; pass the returned `fileKey` for multi-file work.
+4. Optional: configure `PHOLLY_LLM_*` or `config.json` and restart the bridge to use the prompt box inside Figma.
+5. Restart the MCP client after adding the configuration.
+6. Ask the agent to call `list_files`; pass the returned `fileKey` for multi-file work.
 
 The plugin must be running in Figma's Design editor for write operations. Dev Mode is not an editor target in the manifest, so the plugin is not available there.
 
@@ -101,7 +136,7 @@ A process that binds port 1995 before the bridge still receives the plugin conne
 
 ### Privacy
 
-This bridge does not send telemetry. When an agent calls an inspection or export tool, the node tree, text, and images from the open Figma file are returned to the MCP client over stdio. Whatever model or service that client uses receives that data. Review your client's data handling before running this on confidential files. The bridge does not call Figma's REST API and does not send design data to Figma.
+This bridge does not send telemetry. When an agent calls an inspection or export tool, the node tree, text, and images from the open Figma file are returned to the MCP client over stdio. Whatever model or service that client uses receives that data. When you use the in-plugin prompt box, the bridge sends the prompt and tool results to the provider configured in `PHOLLY_LLM_*` or `config.json` instead. Review your client's and provider's data handling before running this on confidential files. The bridge does not call Figma's REST API and does not send design data to Figma.
 
 ## Requirements
 

@@ -10,6 +10,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - `rename_style` renames a local paint, text, effect, or grid style by ID or unique name. `get_styles` accepts an optional `type` and name `query`, so large style libraries can be searched instead of truncated.
 - Assistant replies render Markdown (headings, lists, tables, fenced code, links) from DOM nodes. Raw HTML stays text, and links are limited to `http(s)` and `mailto`.
+- In-plugin assistant: a prompt box in the Figma plugin streams an OpenAI-compatible, tool-calling agent loop through the local bridge and the existing plugin tools. Configure it with `PHOLLY_LLM_BASE_URL`, `PHOLLY_LLM_MODEL`, and `PHOLLY_LLM_API_KEY`, or `$XDG_CONFIG_HOME/pholly-figma-mcp/config.json`.
+- New `agent-info`, `prompt`, `prompt-cancel`, `prompt-reset`, and `agent` WebSocket frames. Prompts are accepted only from the socket that owns the registered file key.
+- The agent blocks destructive tools (`delete_nodes`, `undo`, `redo`, `list_files`, `commit_undo`, `clear_changes`) and forces `confirmDelete: false` on `render_design` and nested `batch` operations.
+
+### Changed
+- The plugin window opens at 420×620 with a chat transcript, tool activity, Stop, and New chat controls.
+- Tool execution is shared between the MCP `tools/call` path and the in-plugin agent so validation, image inlining, RPC, and asset writes cannot drift.
+- The in-plugin assistant defaults to 24 tool rounds (configurable up to 40) and keeps the original task plus the newest user instruction when trimming history.
+
+### Fixed
+- Long assistant runs no longer lose the user's original request when the 200k-character history cap is reached. Old tool output is omitted first, then complete turns are dropped, and tool calls never lose their matching tool results.
+- `get_changes` guidance now makes clear that the tool only reports edits from the current plugin window, not whether an earlier run made changes.
 
 ## [0.3.0] - 2026-10-19
 

@@ -1,13 +1,8 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { restrictToOwner } from './owner-only.js';
-
-function configDir(): string {
-  const base = process.env.XDG_CONFIG_HOME || join(homedir(), '.config');
-  return join(base, 'pholly-figma-mcp');
-}
+import { configDir } from './config.js';
 
 function tokenFilePath(): string {
   return join(configDir(), 'token');

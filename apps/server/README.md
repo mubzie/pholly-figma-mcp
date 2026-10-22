@@ -30,6 +30,31 @@ Local-first MCP bridge for reading and editing live Figma documents. A Figma plu
 
 3. Restart your MCP client, then ask your agent to call `list_files`, pick the returned `fileKey`, and use `get_metadata`, `get_selection`, `inspect_selection`, `render_design`, and the other tools.
 
+## Prompt from Figma
+
+The plugin has a prompt box that runs an agent loop inside the bridge, so you can edit without switching to the MCP client. Configure an OpenAI-compatible provider with tool calling:
+
+```bash
+export PHOLLY_LLM_BASE_URL="https://api.openai.com/v1"
+export PHOLLY_LLM_API_KEY="sk-..."
+export PHOLLY_LLM_MODEL="gpt-4.1-mini"
+```
+
+Or use `$XDG_CONFIG_HOME/pholly-figma-mcp/config.json`:
+
+```json
+{
+  "llm": {
+    "baseUrl": "https://api.openai.com/v1",
+    "apiKey": "sk-...",
+    "model": "gpt-4.1-mini",
+    "maxIterations": 24
+  }
+}
+```
+
+Environment values override the file. Loopback providers such as Ollama (`http://127.0.0.1:11434/v1`) may omit the key. The process that owns the bridge port serves the plugin, so prefer `config.json` when several MCP clients may start the server. Replies render Markdown without executing raw HTML, and links are limited to `http(s)` and `mailto`. The assistant blocks deletions, undo/redo, `list_files`, `commit_undo`, and `clear_changes`, forces `confirmDelete: false`, and does not send screenshots to the model.
+
 ## Toolset overview
 
 - **Inspection**: `list_files`, `get_metadata`, `get_document`, `get_selection`, `get_node`, `get_design_context`, `get_styles`, `get_variable_defs`, `inspect_selection` (design-to-code spec + screenshot), `get_path`

@@ -2,7 +2,7 @@ import uiHtml from 'virtual:ui-html';
 import { normalizeColor, clamp01 } from '../../server/src/color';
 import { assertConfirm, clampDepth, matchesQuery, paintTarget, selectStyle, shouldCommit, textCharacters } from './policy';
 
-figma.showUI(uiHtml, {width: 250, height: 230});
+figma.showUI(uiHtml, {width: 420, height: 620});
 figma.on('selectionchange', () => {
   const count = figma.currentPage.selection.length;
   figma.ui.postMessage({type:'selection', count});
@@ -28,7 +28,7 @@ figma.ui.onmessage = async (msg) => {
   if (msg.type === 'resize') {
     const width = Math.round(Number(msg.width));
     const height = Math.round(Number(msg.height));
-    if (Number.isFinite(width) && Number.isFinite(height)) figma.ui.resize(Math.max(250, Math.min(480, width)), Math.max(1, Math.min(480, height)));
+    if (Number.isFinite(width) && Number.isFinite(height)) figma.ui.resize(Math.max(320, Math.min(900, width)), Math.max(320, Math.min(900, height)));
     return;
   }
   if (msg.type === 'ready') { sendFileInfo(); return; }

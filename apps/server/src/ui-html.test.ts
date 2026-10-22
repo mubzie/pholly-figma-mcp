@@ -41,25 +41,40 @@ test('a busy file is reported instead of a successful connection', () => {
   assert.match(ui, /another plugin window/);
 });
 
-test('the identity card is not part of the plugin UI', () => {
+test('the panel fills the plugin window with a fixed chat layout', () => {
   assert.doesNotMatch(ui, /class="card identity"/);
   assert.doesNotMatch(ui, /\.identity\{/);
-  assert.doesNotMatch(ui, /min-width:320px/);
-  assert.match(ui, /width:max-content/);
-  assert.match(ui, /min-width:250px/);
-  assert.match(ui, /\.workspace\{[^}]*width:100%/);
-  assert.match(ui, /\.workspace\{[^}]*grid-template-columns:minmax\(0,1fr\)/);
-  assert.doesNotMatch(ui, /grid-template-columns:max-content/);
-  assert.match(ui, /Math\.max\(250/);
-  assert.match(ui, /type:'resize'/);
+  assert.match(ui, /\.panel\{[^}]*height:100%/);
+  assert.match(ui, /\.panel\{[^}]*min-width:320px/);
+  assert.match(ui, /\.transcript\{[^}]*overflow-y:auto/);
+  assert.match(ui, /id="prompt"/);
+  assert.match(ui, /id="send"/);
+  assert.match(ui, /id="stop"/);
+  assert.match(ui, /id="newChat"/);
 });
 
 test('assistant output is rendered as safe markdown', () => {
   assert.match(ui, /function renderMarkdown\(/);
   assert.match(ui, /function appendInline\(/);
   assert.match(ui, /function renderBlocks\(/);
+  assert.match(ui, /renderMarkdownInto\(targetRun\.body,targetRun\.text\)/);
+  assert.match(ui, /scheduleMarkdown\(run\)/);
   assert.match(ui, /container\.replaceChildren/);
   assert.match(ui, /safeHref/);
   assert.doesNotMatch(ui, /innerHTML/);
   assert.doesNotMatch(ui, /insertAdjacentHTML/);
+});
+
+test('prompts are gated by the bridge proof and assistant configuration', () => {
+  assert.match(ui, /agentConfigured/);
+  assert.match(ui, /function connected\(\)\{return serverVerified/);
+  assert.match(ui, /promptInput\.disabled=!live\|\|!agentConfigured/);
+  assert.match(ui, /sendButton\.disabled=!live\|\|!agentConfigured\|\|running/);
+  assert.match(ui, /type:'prompt',id,text/);
+  assert.match(ui, /type:'prompt-cancel',id:run\.id/);
+  assert.match(ui, /type:'prompt-reset'/);
+  assert.match(ui, /m\.type==='agent-info'/);
+  assert.match(ui, /m\.type==='agent'/);
+  assert.doesNotMatch(ui, /PHOLLY_LLM_API_KEY/);
+  assert.doesNotMatch(ui, /Bearer/);
 });
