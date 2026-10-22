@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - `rename_style` renames a local paint, text, effect, or grid style by ID or unique name. `get_styles` accepts an optional `type` and name `query`, so large style libraries can be searched instead of truncated.
+- Assistant replies render Markdown (headings, lists, tables, fenced code, links) from DOM nodes. Raw HTML stays text, and links are limited to `http(s)` and `mailto`.
 
 ## [0.3.0] - 2026-10-19
 

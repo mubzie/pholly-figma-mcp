@@ -53,3 +53,13 @@ test('the identity card is not part of the plugin UI', () => {
   assert.match(ui, /Math\.max\(250/);
   assert.match(ui, /type:'resize'/);
 });
+
+test('assistant output is rendered as safe markdown', () => {
+  assert.match(ui, /function renderMarkdown\(/);
+  assert.match(ui, /function appendInline\(/);
+  assert.match(ui, /function renderBlocks\(/);
+  assert.match(ui, /container\.replaceChildren/);
+  assert.match(ui, /safeHref/);
+  assert.doesNotMatch(ui, /innerHTML/);
+  assert.doesNotMatch(ui, /insertAdjacentHTML/);
+});

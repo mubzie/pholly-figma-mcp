@@ -11,6 +11,7 @@ The bridge is local-first and binds to `127.0.0.1` and `::1` only. The controls 
 - On Unix, the token file is mode `0600` inside a `0700` directory. On Windows, setup and `getOrCreateToken` apply an owner-only `icacls` restriction as a best effort.
 - `create_image` refuses loopback, private, link-local, and metadata addresses on every hop, with a 15 MB cap. `PHOLLY_ALLOW_PRIVATE_IMAGE_HOSTS=1` is an explicit opt-in.
 - Asset and screenshot writes must stay inside the server process working directory after symlink resolution, and never overwrite different bytes.
+- Assistant replies are rendered from DOM nodes, not HTML. Raw HTML in model output stays text, and links are limited to `http(s)` and `mailto`.
 
 A process that binds the bridge port before the real server still receives the plugin connection while it holds the port. It does not learn the token, it cannot answer the `ready` MAC, and a follower will not send the token to it.
 
