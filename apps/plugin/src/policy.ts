@@ -5,7 +5,7 @@ export const MUTATING_METHODS = new Set([
   'create_component', 'create_instance', 'set_instance_properties', 'swap_instance_component',
   'detach_instance', 'duplicate_nodes', 'reparent_nodes', 'group_nodes', 'ungroup_node',
   'render_design', 'delete_nodes', 'create_variable_collection', 'create_variable',
-  'set_variable_values', 'bind_variable', 'batch'
+  'set_variable_values', 'bind_variable', 'rename_style', 'batch'
 ]);
 
 const NESTED_QUANTIFIER = /(\([^)]*[+*][^)]*\))[+*{?]/;
@@ -54,6 +54,35 @@ export function paintTarget(target: unknown): 'fills' | 'strokes' {
 }
 
 export const RENDER_TYPES = new Set(['FRAME', 'TEXT', 'RECTANGLE', 'ELLIPSE', 'LINE']);
+
+export interface StyleCandidate {
+  id: string;
+  name: string;
+  type: string;
+}
+
+export function selectStyle<T extends StyleCandidate>(styles: T[], options: { styleId?: unknown; name?: unknown; type?: string }): T {
+  const pool = options.type ? styles.filter(candidate => candidate.type === options.type) : styles;
+  if (typeof options.styleId === 'string' && options.styleId) {
+    const style = pool.find(candidate => candidate.id === options.styleId);
+    if (!style) throw new Error(`Style not found: ${options.styleId}${options.type ? ` (${options.type})` : ''}`);
+    return style;
+  }
+  if (typeof options.name !== 'string' || !options.name.trim()) throw new Error('Pass styleId or name');
+  const requested = options.name.trim();
+  const lower = requested.toLowerCase();
+  let matches = pool.filter(candidate => candidate.name === requested);
+  if (!matches.length) matches = pool.filter(candidate => candidate.name.toLowerCase() === lower);
+  if (!matches.length) matches = pool.filter(candidate => (candidate.name.split('/').pop() ?? candidate.name).toLowerCase() === lower);
+  if (!matches.length) {
+    const close = pool.filter(candidate => candidate.name.toLowerCase().includes(lower)).slice(0, 8);
+    throw new Error(close.length
+      ? `Style not found: ${requested}. Matches: ${close.map(candidate => `${candidate.name} (${candidate.type}, ${candidate.id})`).join('; ')}`
+      : `Style not found: ${requested}`);
+  }
+  if (matches.length > 1) throw new Error(`Multiple styles named ${requested}: ${matches.map(candidate => `${candidate.type} ${candidate.id}`).join(', ')}. Pass type or styleId.`);
+  return matches[0];
+}
 
 export function textCharacters(spec: { content?: unknown; characters?: unknown; text?: unknown } | null | undefined): string | undefined {
   if (!spec) return undefined;

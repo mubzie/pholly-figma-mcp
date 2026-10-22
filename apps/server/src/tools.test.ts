@@ -38,6 +38,15 @@ test('set_stroke_properties requires nodeId and validates enums', () => {
   assert.deepEqual(schema.properties.strokeJoin?.enum, ['MITER', 'BEVEL', 'ROUND']);
 });
 
+test('style tools can filter and rename local styles', () => {
+  const getStyles = byName('get_styles')!.inputSchema as {properties: Record<string, {enum?: string[]; type?: string}>};
+  assert.deepEqual(getStyles.properties.type?.enum, ['PAINT', 'TEXT', 'EFFECT', 'GRID']);
+  assert.equal(getStyles.properties.query?.type, 'string');
+  const rename = byName('rename_style')!.inputSchema as {properties: Record<string, {enum?: string[]}>};
+  assert.deepEqual(required('rename_style'), ['newName']);
+  assert.deepEqual(rename.properties.type?.enum, ['PAINT', 'TEXT', 'EFFECT', 'GRID']);
+});
+
 test('search tools require a query', () => {
   assert.deepEqual(required('find_nodes').sort(), ['query']);
   assert.deepEqual(required('find_text').sort(), ['query']);

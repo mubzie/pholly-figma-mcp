@@ -5,6 +5,11 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- `rename_style` renames a local paint, text, effect, or grid style by ID or unique name. `get_styles` accepts an optional `type` and name `query`, so large style libraries can be searched instead of truncated.
+
 ## [0.3.0] - 2026-10-19
 
 ### Security

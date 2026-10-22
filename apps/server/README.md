@@ -33,7 +33,7 @@ Local-first MCP bridge for reading and editing live Figma documents. A Figma plu
 ## Toolset overview
 
 - **Inspection**: `list_files`, `get_metadata`, `get_document`, `get_selection`, `get_node`, `get_design_context`, `get_styles`, `get_variable_defs`, `inspect_selection` (design-to-code spec + screenshot), `get_path`
-- **Editing**: `set_node_properties`, `set_text_content`, `set_text_properties`, `set_solid_fill`, `set_gradient_fill`, `set_effects`, `set_stroke_properties`, `set_node_visibility`, `set_auto_layout`, `set_selection`, `scroll_and_zoom_into_view`
+- **Editing**: `set_node_properties`, `set_text_content`, `set_text_properties`, `set_solid_fill`, `set_gradient_fill`, `set_effects`, `set_stroke_properties`, `set_node_visibility`, `set_auto_layout`, `set_selection`, `scroll_and_zoom_into_view`, `rename_style`
 - **Authoring**: `create_frame`, `create_text`, `create_shape`, `create_image`, `render_design`, `validate_design`, `batch`, component/instance tools, variable tools, `duplicate_nodes`, `reparent_nodes`, `group_nodes`, `ungroup_node`, `delete_nodes` (confirm-gated)
 - **Search**: `find_nodes`, `find_text` (substring or `/regex/`)
 - **Session**: `undo` (the editor undo; it is not scoped to the bridge), `redo` (not available in the plugin API; use the editor command), `get_changes`, `clear_changes`, `commit_undo`

@@ -1,12 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { assertConfirm, clampDepth, isMutating, matchesQuery, paintTarget, shouldCommit, textCharacters } from './policy.ts';
+import { assertConfirm, clampDepth, isMutating, matchesQuery, paintTarget, selectStyle, shouldCommit, textCharacters } from './policy.ts';
 
 test('mutating methods commit once, and render can opt out', () => {
   assert.equal(isMutating('delete_nodes'), true);
+  assert.equal(isMutating('rename_style'), true);
   assert.equal(isMutating('get_metadata'), false);
   assert.equal(isMutating('undo'), false);
   assert.equal(shouldCommit('set_text_content', {}), true);
+  assert.equal(shouldCommit('rename_style', {}), true);
   assert.equal(shouldCommit('render_design', {}), true);
   assert.equal(shouldCommit('render_design', {commitUndo:false}), false);
   assert.equal(shouldCommit('undo', {}), false);
@@ -40,6 +42,21 @@ test('paint targets accept singular and plural names', () => {
   assert.equal(paintTarget('strokes'), 'strokes');
   assert.equal(paintTarget('fill'), 'fills');
   assert.equal(paintTarget(undefined), 'fills');
+});
+
+test('style lookup accepts an id, exact name, case, or folder basename', () => {
+  const styles = [
+    {id:'S:1',name:'Brand/PocketApp',type:'PAINT'},
+    {id:'S:2',name:'Other',type:'PAINT'},
+    {id:'S:3',name:'PocketApp',type:'TEXT'}
+  ];
+  assert.equal(selectStyle(styles, {styleId:'S:2'}).id, 'S:2');
+  assert.equal(selectStyle(styles, {name:'Other'}).id, 'S:2');
+  assert.equal(selectStyle(styles, {name:'other'}).id, 'S:2');
+  assert.equal(selectStyle(styles, {name:'PocketApp', type:'PAINT'}).id, 'S:1');
+  assert.throws(() => selectStyle([{id:'S:1',name:'PocketApp',type:'PAINT'},{id:'S:3',name:'PocketApp',type:'TEXT'}], {name:'PocketApp'}), /Multiple styles/);
+  assert.throws(() => selectStyle(styles, {name:'Pock'}), /Matches:.*PocketApp/);
+  assert.throws(() => selectStyle(styles, {}), /Pass styleId or name/);
 });
 
 test('text content is read from the shapes agents actually send', () => {
