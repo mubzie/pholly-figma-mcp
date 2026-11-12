@@ -4,17 +4,39 @@ import { fileURLToPath } from 'node:url';
 
 const distDir = new URL('./dist/', import.meta.url);
 const uiPath = new URL('./src/ui.html', import.meta.url);
+const cssPath = new URL('./src/ui.css', import.meta.url);
+const markdownPath = new URL('./src/ui-markdown.js', import.meta.url);
+const appPath = new URL('./src/ui-app.js', import.meta.url);
+const fixturesPath = new URL('./src/ui-fixtures.js', import.meta.url);
+const connectPath = new URL('./src/ui-connect.js', import.meta.url);
 const hmacPath = new URL('./src/bridge-hmac.js', import.meta.url);
 const codePath = new URL('./src/code.ts', import.meta.url);
 const manifestPath = new URL('./manifest.json', import.meta.url);
+const packagePath = new URL('./package.json', import.meta.url);
 
 await mkdir(distDir, {recursive: true});
 
 async function loadHtml() {
-  const hmacSource = (await readFile(hmacPath, 'utf8')).replace(/^export function /m, 'function ');
-  const html = await readFile(uiPath, 'utf8');
+  const [html, css, markdown, app, fixtures, connect, hmacSourceRaw, pkg] = await Promise.all([
+    readFile(uiPath, 'utf8'),
+    readFile(cssPath, 'utf8'),
+    readFile(markdownPath, 'utf8'),
+    readFile(appPath, 'utf8'),
+    readFile(fixturesPath, 'utf8'),
+    readFile(connectPath, 'utf8'),
+    readFile(hmacPath, 'utf8'),
+    readFile(packagePath, 'utf8')
+  ]);
+  if (!html.includes('/*__UI_CSS__*/')) throw new Error('ui.html is missing the UI CSS marker');
+  if (!html.includes('/*__UI_JS__*/')) throw new Error('ui.html is missing the UI JS marker');
   if (!html.includes('/*__BRIDGE_HMAC__*/')) throw new Error('ui.html is missing the bridge HMAC marker');
-  return html.replace('/*__BRIDGE_HMAC__*/', hmacSource);
+  const hmacSource = hmacSourceRaw.replace(/^export function /m, 'function ');
+  const script = [markdown, app, fixtures, connect].join('\n');
+  return html
+    .replace('/*__UI_CSS__*/', css)
+    .replace('/*__BRIDGE_HMAC__*/', hmacSource)
+    .replace('/*__UI_JS__*/', script)
+    .replaceAll('__PHOLLY_VERSION__', JSON.parse(pkg).version);
 }
 
 function warnIfUnstamped(html) {
@@ -42,7 +64,15 @@ const uiPlugin = {
       return {
         contents: `export default ${JSON.stringify(html)};\n`,
         loader: 'js',
-        watchFiles: [fileURLToPath(uiPath), fileURLToPath(hmacPath)]
+        watchFiles: [
+          fileURLToPath(uiPath),
+          fileURLToPath(cssPath),
+          fileURLToPath(markdownPath),
+          fileURLToPath(appPath),
+          fileURLToPath(fixturesPath),
+          fileURLToPath(connectPath),
+          fileURLToPath(hmacPath)
+        ]
       };
     });
   }

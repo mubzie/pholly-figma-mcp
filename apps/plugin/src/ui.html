@@ -2,594 +2,187 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<style>
-:root{color-scheme:dark;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-synthesis:none;-webkit-font-smoothing:antialiased}
-*{box-sizing:border-box}
-html,body{height:100%}
-body{margin:0;background:#0c1224;color:#f5f7ff;font-size:12px;overflow:hidden;user-select:none}
-button{font:inherit;color:inherit;cursor:pointer}
-button:disabled{cursor:default;opacity:.45}
-.panel{position:relative;display:flex;flex-direction:column;width:100%;height:100%;min-width:320px;min-height:320px;padding:16px;gap:12px;overflow:hidden;background:radial-gradient(240px 180px at 92% 4%,rgba(105,91,255,.22),transparent 70%),linear-gradient(145deg,#10182e 0%,#0c1224 72%)}
-.panel:after{content:"";position:absolute;width:220px;height:220px;right:-110px;bottom:-130px;border:1px solid rgba(157,145,255,.11);border-radius:50%;box-shadow:0 0 0 24px rgba(157,145,255,.025),0 0 0 48px rgba(157,145,255,.018);pointer-events:none}
-.header{position:relative;z-index:1;display:flex;align-items:center;justify-content:space-between}
-.brand{display:flex;align-items:center;gap:10px}
-.mark{position:relative;width:30px;height:30px;border-radius:10px;background:linear-gradient(145deg,#786cff,#4f46d7);box-shadow:0 8px 18px rgba(91,78,235,.3),inset 0 1px rgba(255,255,255,.32);transform:rotate(-7deg)}
-.mark:before,.mark:after{content:"";position:absolute;background:#fff;border-radius:4px;transform:rotate(7deg)}
-.mark:before{width:12px;height:5px;left:8px;top:9px;opacity:.95}.mark:after{width:7px;height:5px;left:8px;top:16px;opacity:.6}
-.brand-title{font-size:15px;font-weight:720;letter-spacing:-.02em;line-height:1.1}.brand-subtitle{margin-top:3px;color:#8d9ab9;font-size:10px;line-height:1.2;letter-spacing:.02em}
-.pulse{width:8px;height:8px;border-radius:50%;background:#717b9a;box-shadow:0 0 0 4px rgba(113,123,154,.1)}
-.card{border:1px solid rgba(163,175,221,.12);border-radius:14px;background:rgba(20,29,53,.78);box-shadow:0 12px 28px rgba(0,0,0,.16),inset 0 1px rgba(255,255,255,.035)}
-.meta-card{padding:2px 13px}
-.meta-row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:32px;border-bottom:1px solid rgba(163,175,221,.1)}
-.meta-row:last-child{border-bottom:0}
-.meta-label{color:#8d9ab9;font-size:11px}
-.meta-value{max-width:200px;overflow:hidden;color:#f3f5ff;font-size:11px;font-weight:650;letter-spacing:-.01em;text-overflow:ellipsis;white-space:nowrap}
-.meta-value.muted{color:#697795;font-weight:520}
-.chat{position:relative;z-index:1;display:flex;min-height:0;flex:1;flex-direction:column;overflow:hidden}
-.chat-head{display:flex;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px solid rgba(163,175,221,.1)}
-.chat-title{font-size:11px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;color:#9aa7c4}
-.chat-model{flex:1;overflow:hidden;color:#667492;font-size:10px;text-align:right;text-overflow:ellipsis;white-space:nowrap}
-.ghost{padding:4px 9px;border:1px solid rgba(163,175,221,.2);border-radius:8px;background:transparent;color:#b4bfd7;font-size:10px;font-weight:650}
-.ghost:hover:not(:disabled){background:rgba(163,175,221,.1)}
-.transcript{display:flex;min-height:0;flex:1;flex-direction:column;gap:8px;padding:12px;overflow-y:auto;user-select:text;scrollbar-width:thin}
-.transcript .empty{color:#667492;font-size:11px;line-height:1.5}
-.msg{display:flex;flex-direction:column;gap:4px;max-width:100%}
-.msg .bubble{padding:8px 10px;border-radius:10px;font-size:11px;line-height:1.5;white-space:pre-wrap;word-break:break-word}
-.msg.user{align-items:flex-end}
-.msg.user .bubble{max-width:85%;background:#35306b;border:1px solid rgba(157,145,255,.28)}
-.msg.assistant .bubble{background:rgba(20,29,53,.92);border:1px solid rgba(163,175,221,.14);color:#e6ebff;white-space:normal}
-.msg.assistant .bubble.streaming .markdown:empty:after,.msg.assistant .bubble.streaming .markdown>:last-child:after{content:"▍";margin-left:2px;color:#8d9ab9;animation:blink 1s steps(1) infinite}
-.markdown{display:block}
-.markdown>:first-child{margin-top:0}
-.markdown>:last-child{margin-bottom:0}
-.markdown p{margin:0 0 7px;line-height:1.55}
-.markdown h1,.markdown h2,.markdown h3,.markdown h4,.markdown h5,.markdown h6{margin:12px 0 6px;color:#fff;font-weight:720;line-height:1.25;letter-spacing:-.01em}
-.markdown h1{font-size:15px}
-.markdown h2{font-size:14px}
-.markdown h3{font-size:13px}
-.markdown h4,.markdown h5,.markdown h6{font-size:12px}
-.markdown ul,.markdown ol{margin:0 0 7px;padding-left:18px}
-.markdown li{margin:2px 0;line-height:1.5}
-.markdown li>p{margin:0}
-.markdown li>ul,.markdown li>ol{margin:2px 0 0}
-.markdown code{padding:1px 4px;border-radius:4px;background:rgba(120,108,255,.13);color:#d9d5ff;font-family:"SFMono-Regular",Consolas,"Liberation Mono",monospace;font-size:10.5px;white-space:pre-wrap}
-.markdown pre{margin:6px 0;padding:8px 10px;border:1px solid rgba(163,175,221,.14);border-radius:8px;background:rgba(8,13,26,.8);overflow:auto;white-space:pre}
-.markdown pre code{padding:0;background:none;color:#dfe6ff;font-size:10.5px;line-height:1.5;white-space:pre}
-.markdown blockquote{margin:6px 0;padding:2px 0 2px 9px;border-left:2px solid rgba(120,108,255,.45);color:#b8c3dd}
-.markdown blockquote>:last-child{margin-bottom:0}
-.markdown hr{margin:10px 0;border:0;border-top:1px solid rgba(163,175,221,.16)}
-.markdown a{color:#aca5ff;text-decoration:underline;text-underline-offset:2px}
-.markdown strong{color:#fff;font-weight:720}
-.markdown em{font-style:italic}
-.markdown del{color:#94a0bb}
-.markdown .table-wrap{margin:6px 0;overflow-x:auto}
-.markdown table{width:100%;border-collapse:collapse;font-size:10.5px}
-.markdown th,.markdown td{padding:4px 6px;border:1px solid rgba(163,175,221,.14);text-align:left;vertical-align:top}
-.markdown th{background:rgba(120,108,255,.1);color:#e4e8ff;font-weight:700}
-.markdown tr:nth-child(even) td{background:rgba(255,255,255,.02)}
-@keyframes blink{50%{opacity:0}}
-.tool{display:flex;align-items:center;gap:7px;padding:5px 8px;border:1px solid rgba(163,175,221,.14);border-radius:8px;background:rgba(13,20,38,.7);color:#9aa7c4;font-size:10px}
-.tool .dot{flex:none;width:6px;height:6px;border-radius:50%;background:#8b98b6}
-.tool[data-state=running] .dot{background:#f0b429;box-shadow:0 0 0 3px rgba(240,180,41,.16);animation:pulse 1.1s ease-in-out infinite}
-.tool[data-state=ok] .dot{background:#35d27d;box-shadow:0 0 0 3px rgba(53,210,125,.14)}
-.tool[data-state=error] .dot{background:#ff5964;box-shadow:0 0 0 3px rgba(255,89,100,.14)}
-.tool .tool-name{overflow:hidden;font-weight:650;color:#c9d3ea;text-overflow:ellipsis;white-space:nowrap}
-.note{font-size:10px;line-height:1.5;color:#8d9ab9}
-.note.error{color:#ffc3c7}
-@keyframes pulse{50%{opacity:.45}}
-.composer{position:relative;z-index:1;display:flex;flex-direction:column;gap:8px}
-.composer textarea{width:100%;min-height:64px;max-height:140px;padding:9px 10px;border:1px solid rgba(163,175,221,.18);border-radius:10px;background:rgba(13,20,38,.85);color:#f5f7ff;font:inherit;font-size:11px;line-height:1.5;resize:vertical}
-.composer textarea:focus{outline:none;border-color:rgba(120,108,255,.65);box-shadow:0 0 0 3px rgba(120,108,255,.16)}
-.composer textarea:disabled{opacity:.5}
-.composer textarea::placeholder{color:#5c6887}
-.composer-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.hint{min-width:0;overflow:hidden;color:#667492;font-size:10px;text-overflow:ellipsis;white-space:nowrap}
-.buttons{display:flex;flex:none;gap:7px}
-.primary{padding:6px 14px;border:0;border-radius:9px;background:linear-gradient(145deg,#786cff,#5a50e0);color:#fff;font-size:11px;font-weight:700;box-shadow:0 6px 14px rgba(91,78,235,.28)}
-.primary:hover:not(:disabled){filter:brightness(1.08)}
-.footer{position:relative;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:12px}
-.status-chip{display:inline-flex;align-items:center;gap:8px;min-width:0;max-width:100%;min-height:27px;padding:0 10px;border-radius:999px;background:rgba(113,123,154,.12);color:#b4bfd7;font-size:11px;font-weight:650;transition:background-color .2s ease,color .2s ease}
-.status-dot{flex:none;width:7px;height:7px;border-radius:50%;background:#8b98b6;box-shadow:0 0 0 4px rgba(139,152,182,.1)}
-#statusText{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.status-chip[data-state=connected]{background:rgba(38,190,112,.13);color:#baf6d0}
-.status-chip[data-state=connected] .status-dot{background:#35d27d;box-shadow:0 0 0 4px rgba(53,210,125,.12)}
-.status-chip[data-state=error]{background:rgba(255,91,103,.13);color:#ffc3c7}
-.status-chip[data-state=error] .status-dot{background:#ff5964;box-shadow:0 0 0 4px rgba(255,89,100,.13)}
-.build{flex:none;color:#667492;font-size:10px;font-variant-numeric:tabular-nums}
-</style>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>/*__UI_CSS__*/</style>
 </head>
 <body>
-<main class="panel">
-  <header class="header">
-    <div class="brand"><span class="mark" aria-hidden="true"></span><div><div class="brand-title">Pholly Figma MCP</div><div class="brand-subtitle">Local design bridge</div></div></div>
-    <span class="pulse" id="pulse" aria-hidden="true"></span>
-  </header>
-  <section class="card meta-card">
-    <div class="meta-row"><span class="meta-label">File</span><strong class="meta-value muted" id="fileName">Unknown file</strong></div>
-    <div class="meta-row"><span class="meta-label">Page</span><strong class="meta-value muted" id="pageName">Waiting…</strong></div>
-    <div class="meta-row"><span class="meta-label">Selection</span><strong class="meta-value" id="selection">0 nodes</strong></div>
-  </section>
-  <section class="card chat">
-    <div class="chat-head">
-      <span class="chat-title">Assistant</span>
-      <span class="chat-model" id="chatModel"></span>
-      <button id="newChat" class="ghost" type="button">New chat</button>
-    </div>
-    <div class="transcript" id="transcript" aria-live="polite">
-      <div class="empty" id="empty">Ask the assistant to inspect or edit this file. Changes apply to the live document.</div>
-    </div>
-  </section>
-  <form class="composer" id="composer">
-    <textarea id="prompt" rows="3" maxlength="8000" placeholder="Describe a change…" spellcheck="true"></textarea>
-    <div class="composer-row">
-      <span class="hint" id="agentHint">Checking assistant…</span>
-      <div class="buttons">
-        <button id="stop" class="ghost" type="button" disabled hidden>Stop</button>
-        <button id="send" class="primary" type="submit" disabled>Send</button>
+<svg class="icon-sprite" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="i-code" viewBox="0 0 16 16"><path d="M5.6 3.8 1.9 8l3.7 4.2M10.4 3.8 14.1 8l-3.7 4.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 16 16"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="5.5" cy="4.5" r="1.25" fill="var(--panel)" stroke="currentColor" stroke-width="1.4"/><circle cx="10.5" cy="8" r="1.25" fill="var(--panel)" stroke="currentColor" stroke-width="1.4"/><circle cx="6.5" cy="11.5" r="1.25" fill="var(--panel)" stroke="currentColor" stroke-width="1.4"/></symbol>
+  <symbol id="i-close" viewBox="0 0 16 16"><path d="m4.2 4.2 7.6 7.6M11.8 4.2l-7.6 7.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+  <symbol id="i-arrow-left" viewBox="0 0 16 16"><path d="M10 3.2 5.2 8 10 12.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-arrow-right" viewBox="0 0 16 16"><path d="M2.7 8h10.6M9.5 4.2 13.3 8l-3.8 3.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-chevron" viewBox="0 0 16 16"><path d="M3.8 6.2 8 10.4l4.2-4.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 2.8v10.4M2.8 8h10.4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+  <symbol id="i-sparkle" viewBox="0 0 16 16"><path d="M8 1.8c.5 3.1 1.6 4.2 6.2 6.2-4.6 2-5.7 3.1-6.2 6.2-.5-3.1-1.6-4.2-6.2-6.2 4.6-2 5.7-3.1 6.2-6.2Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 16 16"><rect x="5.2" y="5.2" width="8.2" height="8.2" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M3.2 10.5V4.2c0-.6.4-1 1-1h6.3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+  <symbol id="i-check" viewBox="0 0 16 16"><path d="m3.2 8.4 3.1 3.1 6.5-7" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 16 16"><path d="M8 2.5 14 13H2L8 2.5Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M8 6.2v3.2M8 11.4h.01" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+  <symbol id="i-retry" viewBox="0 0 16 16"><path d="M12.8 6.2A5.1 5.1 0 1 0 13 9.7M12.8 2.8v3.6H9.2" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-send-up" viewBox="0 0 16 16"><path d="M8 13V3.2M4.2 7 8 3.2 11.8 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 16 16"><rect x="3.8" y="3.8" width="8.4" height="8.4" rx="1.2" fill="currentColor"/></symbol>
+  <symbol id="i-plug" viewBox="0 0 16 16"><path d="M6 2.2v3.2M10 2.2v3.2M4.2 5.4h7.6v1.7a3.8 3.8 0 0 1-3.8 3.8 3.8 3.8 0 0 1-3.8-3.8V5.4ZM8 10.9v3" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-selection" viewBox="0 0 16 16"><path d="M3.2 5.2V3.8c0-.3.3-.6.6-.6h1.4M11.2 3.2h1.4c.3 0 .6.3.6.6v1.4M13.2 10.8v1.4c0 .3-.3.6-.6.6h-1.4M4.8 12.8H3.4a.6.6 0 0 1-.6-.6v-1.4" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round"/><path d="m5 8.4 2.1 2.1L11.2 6" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</svg>
+
+<div class="app" id="app" data-screen="empty">
+  <header class="topbar" id="topbar">
+    <div class="brand">
+      <span class="logo" id="logo" aria-hidden="true"></span>
+      <div class="brand-copy">
+        <div class="brand-title">Pholly Figma MCP</div>
+        <div class="brand-subtitle" id="brandSubtitle">Local design bridge · v__PHOLLY_VERSION__</div>
       </div>
     </div>
-  </form>
-  <footer class="footer"><div class="status-chip" id="statusChip" data-state="connecting"><span class="status-dot"></span><span id="statusText">Connecting…</span></div><span class="build">0.3.0 · 1995</span></footer>
-</main>
+    <div class="header-actions">
+      <span class="status-pill" id="statusPill" data-state="warning"><span class="status-dot"></span><span id="statusLabel">Connecting…</span></span>
+      <button class="icon-button" id="settingsButton" type="button" aria-label="Open settings" title="Settings"></button>
+      <button class="icon-button" id="closeButton" type="button" aria-label="Close plugin" title="Close"></button>
+    </div>
+  </header>
+
+  <section class="context-row" id="contextRow" aria-label="Connected file context">
+    <div class="context-chip" id="fileChip"><span class="context-label">File</span><span class="context-value" id="fileName">—</span></div>
+    <div class="context-chip" id="pageChip"><span class="context-label">Page</span><span class="context-value" id="pageName">—</span></div>
+    <div class="context-chip" id="selectionChip"><span class="context-label">Selection</span><span class="context-value" id="selectionValue">—</span></div>
+  </section>
+
+  <main class="main" id="main">
+    <section class="view view-empty" id="emptyView" aria-label="Start a chat">
+      <div class="empty-mark" id="emptyMark" aria-hidden="true"></div>
+      <h1 class="empty-heading">What are you changing?</h1>
+      <div class="composer-host" id="emptyComposerHost"></div>
+      <div class="suggestion-list" id="emptySuggestions"></div>
+    </section>
+
+    <section class="view view-chat" id="chatView" aria-label="Assistant conversation" hidden>
+      <div class="chat-toolbar">
+        <span class="toolbar-title">Assistant</span>
+        <button class="model-chip toolbar-model" id="toolbarModelChip" type="button" hidden>
+          <span class="model-dot"></span><span class="model-name" id="toolbarModelName">No model</span>
+        </button>
+        <button class="quiet-button" id="newChatButton" type="button"></button>
+      </div>
+      <div class="transcript" id="transcript" aria-live="polite" aria-relevant="additions text"></div>
+      <div class="chat-bottom">
+        <div class="suggestion-list chat-suggestions" id="chatSuggestions" hidden></div>
+        <div class="composer-hint" id="composerHint" hidden></div>
+        <div class="composer-host" id="chatComposerHost"></div>
+      </div>
+    </section>
+
+    <section class="view view-settings" id="settingsView" aria-label="Settings" hidden>
+      <header class="settings-header">
+        <button class="icon-button" id="settingsBack" type="button" aria-label="Back to assistant" title="Back"></button>
+        <h1>Settings</h1>
+        <button class="icon-button" id="settingsClose" type="button" aria-label="Close plugin" title="Close"></button>
+      </header>
+      <div class="settings-scroll">
+        <section class="settings-section">
+          <h2 class="settings-label">Connection</h2>
+          <div class="settings-card">
+            <div class="settings-row">
+              <span class="settings-row-title">Status</span>
+              <span class="status-pill" id="settingsStatusPill" data-state="warning"><span class="status-dot"></span><span id="settingsStatusLabel">Connecting…</span></span>
+            </div>
+            <div class="settings-row">
+              <label class="settings-row-title" for="portInput">Port</label>
+              <input class="text-input" id="portInput" type="text" readonly aria-label="Bridge port">
+            </div>
+            <div class="settings-row">
+              <div class="settings-row-copy">
+                <span class="settings-row-title">Bridge</span>
+                <span class="settings-row-subtitle" id="bridgeVersion">Local design bridge · v__PHOLLY_VERSION__</span>
+              </div>
+              <button class="secondary-button" id="reconnectButton" type="button">Reconnect</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="settings-section">
+          <h2 class="settings-label">Model</h2>
+          <div class="settings-card">
+            <div class="settings-row">
+              <label class="settings-row-title" for="modelSelect">Assistant model</label>
+              <select class="select-input" id="modelSelect" aria-label="Assistant model"></select>
+            </div>
+            <div class="settings-row">
+              <div class="settings-row-copy">
+                <label class="settings-row-title" for="apiKeyInput">API key</label>
+                <span class="settings-row-subtitle">Stored on this device only</span>
+              </div>
+              <input class="text-input" id="apiKeyInput" type="password" placeholder="••••••••••••" disabled aria-label="API key managed by the bridge">
+            </div>
+          </div>
+        </section>
+
+        <section class="settings-section">
+          <h2 class="settings-label">Behavior</h2>
+          <div class="settings-card">
+            <div class="settings-row">
+              <div class="settings-row-copy">
+                <span class="settings-row-title" id="confirmLabel">Confirm before editing</span>
+                <span class="settings-row-subtitle">Ask before changing styles or layers</span>
+              </div>
+              <button class="switch" id="confirmSwitch" type="button" role="switch" aria-checked="true" aria-labelledby="confirmLabel"><span class="switch-thumb"></span></button>
+            </div>
+            <div class="settings-row">
+              <div class="settings-row-copy">
+                <span class="settings-row-title" id="selectLabel">Select changed layers</span>
+                <span class="settings-row-subtitle">Select the layers changed by a finished run</span>
+              </div>
+              <button class="switch" id="selectSwitch" type="button" role="switch" aria-checked="true" aria-labelledby="selectLabel"><span class="switch-thumb"></span></button>
+            </div>
+            <div class="settings-row">
+              <div class="settings-row-copy">
+                <span class="settings-row-title" id="expandLabel">Expand tool steps</span>
+                <span class="settings-row-subtitle">Expand finished runs with their tool steps</span>
+              </div>
+              <button class="switch" id="expandSwitch" type="button" role="switch" aria-checked="false" aria-labelledby="expandLabel"><span class="switch-thumb"></span></button>
+            </div>
+          </div>
+        </section>
+
+        <section class="settings-section">
+          <h2 class="settings-label">Appearance</h2>
+          <div class="settings-card">
+            <div class="settings-row">
+              <span class="settings-row-title">Theme</span>
+              <div class="segmented" role="group" aria-label="Theme">
+                <button type="button" id="themeLight" aria-pressed="true">Light</button>
+                <button type="button" id="themeDark" aria-pressed="false" disabled title="Soon">Dark</button>
+                <button type="button" id="themeSystem" aria-pressed="false" disabled title="Soon">System</button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <section class="view view-disconnected" id="disconnectedView" aria-label="Disconnected" hidden>
+      <div class="disconnected-body">
+        <div class="plug-tile" id="plugTile" aria-hidden="true"></div>
+        <h1 class="disconnected-title" id="disconnectedTitle">Can’t reach the bridge</h1>
+        <p class="disconnected-text" id="disconnectedText">Pholly lost its link to Figma on port <span id="disconnectedPort">1995</span>.<br>Nothing in your file has changed.</p>
+        <div class="recovery-card" id="recoveryCard">
+          <div class="recovery-row"><span class="recovery-number">1</span><div class="recovery-copy"><span class="recovery-title">Open the file in Figma</span><span class="recovery-text">Keep the design file open in the desktop app.</span></div></div>
+          <div class="recovery-row"><span class="recovery-number">2</span><div class="recovery-copy"><span class="recovery-title">Start the Pholly bridge</span><span class="recovery-text">Make sure it is running on this computer.</span></div></div>
+          <div class="recovery-row"><span class="recovery-number">3</span><div class="recovery-copy"><span class="recovery-title">Try again</span><span class="recovery-text">Pholly reconnects and picks up where you left off.</span></div></div>
+        </div>
+        <div class="disconnected-actions">
+          <button class="primary-button" id="tryAgainButton" type="button"></button>
+          <button class="secondary-button" id="openSettingsButton" type="button">Open settings</button>
+        </div>
+      </div>
+      <div class="composer-host disconnected-composer" id="disconnectedComposerHost"></div>
+    </section>
+  </main>
+</div>
+
+<div class="sr-only" id="liveRegion" aria-live="polite"></div>
 <script>
 /*__BRIDGE_HMAC__*/
-const endpoint='ws://localhost:__PHOLLY_PORT__/ws';
-const token='__PHOLLY_TOKEN__';
-const fallbackKey=`figma-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
-const statusChip=document.getElementById('statusChip');
-const statusText=document.getElementById('statusText');
-const fileName=document.getElementById('fileName');
-const pageName=document.getElementById('pageName');
-const selection=document.getElementById('selection');
-const transcript=document.getElementById('transcript');
-const promptInput=document.getElementById('prompt');
-const sendButton=document.getElementById('send');
-const stopButton=document.getElementById('stop');
-const newChatButton=document.getElementById('newChat');
-const agentHint=document.getElementById('agentHint');
-const chatModel=document.getElementById('chatModel');
-const composer=document.getElementById('composer');
-let ws;
-let info;
-let registrationTimer;
-let inflightKey='';
-let busy=false;
-let lastHello=null;
-let serverVerified=false;
-let agentConfigured=false;
-let agentModel='';
-let run=null;
-let markdownFrame=0;
-const pendingMethods=new Map();
-const busyText='This file is open in another plugin window · retrying';
-function setStatus(text,state){statusText.textContent=text;statusText.title=text;statusChip.dataset.state=state;}
-function requestFileInfo(){parent.postMessage({pluginMessage:{type:'ready'}},'*');}
-function stopRegistration(){if(registrationTimer){clearInterval(registrationTimer);registrationTimer=undefined;}}
-function updateFileInfo(m){info=m;if(typeof m.name==='string'){fileName.textContent=m.name;fileName.classList.remove('muted');fileName.title=m.name;}if(typeof m.pageName==='string'){pageName.textContent=m.pageName;pageName.classList.remove('muted');pageName.title=m.pageName;}}
-function beginHello(fileKey,meta){if(ws?.readyState!==1||!fileKey)return;if(fileKey===inflightKey)return;inflightKey=fileKey;lastHello=null;ws.send(JSON.stringify({type:'hello-begin',fileKey,...meta}));}
-/*
- * The server proves the file key to us in `ready`. Until that MAC verifies, a
- * message with a `method` is not a bridge request, even if something is
- * listening on the port. This is the other half of the token proof: the plugin
- * proves itself to the server, and the server proves itself to the plugin.
- */
-function verifyReady(m){
-  if(!lastHello||typeof m.mac!=='string'||m.fileKey!==lastHello.fileKey)return false;
-  const expected=hmacSha256Hex(token,`ready\u0000${lastHello.nonce}.${lastHello.serverNonce}\u0000${lastHello.fileKey}`);
-  return m.mac===expected;
-}
-function connected(){return serverVerified&&ws&&ws.readyState===1;}
-function scrollTranscript(){transcript.scrollTop=transcript.scrollHeight;}
-function clearEmpty(){const current=document.getElementById('empty');if(current)current.remove();}
-function safeHref(raw){
-  if(!/^(https?:|mailto:)/i.test(raw))return null;
-  try{const url=new URL(raw);return url.protocol==='http:'||url.protocol==='https:'||url.protocol==='mailto:'?url.href:null;}catch{return null;}
-}
-function parseLink(text){
-  if(text[0]!=='[')return null;
-  const close=text.indexOf(']');
-  if(close<1||text[close+1]!=='(')return null;
-  let depth=0;
-  for(let index=close+1;index<text.length;index++){
-    const character=text[index];
-    if(character==='\\'){index++;continue;}
-    if(character==='(')depth++;
-    else if(character===')'){
-      depth--;
-      if(depth===0)return {label:text.slice(1,close),url:text.slice(close+2,index).trim(),length:index+1};
-    }
-  }
-  return null;
-}
-function appendInline(parent,text){
-  let index=0;
-  while(index<text.length){
-    const rest=text.slice(index);
-    if(rest[0]==='\\'&&rest.length>1&&/[`*_~\[<\\]/.test(rest[1])){
-      parent.appendChild(document.createTextNode(rest[1]));index+=2;continue;
-    }
-    if(rest[0]==='`'){
-      const end=rest.indexOf('`',1);
-      if(end>0){const code=document.createElement('code');code.textContent=rest.slice(1,end);parent.appendChild(code);index+=end+1;continue;}
-    }
-    if(rest.startsWith('![')){
-      const image=parseLink(rest.slice(1));
-      if(image){
-        const label=document.createElement('span');
-        label.textContent=image.label?`[image: ${image.label}]`:'[image]';
-        parent.appendChild(label);index+=image.length+1;continue;
-      }
-    }
-    if(rest[0]==='['){
-      const link=parseLink(rest);
-      if(link){
-        const href=safeHref(link.url);
-        if(href){const anchor=document.createElement('a');anchor.href=href;anchor.target='_blank';anchor.rel='noreferrer noopener';appendInline(anchor,link.label);parent.appendChild(anchor);}
-        else{appendInline(parent,link.label);const suffix=document.createElement('span');suffix.textContent=' ('+link.url+')';parent.appendChild(suffix);}
-        index+=link.length;continue;
-      }
-    }
-    const auto=rest.match(/^<(https?:\/\/[^>\s]+)>/);
-    if(auto){const anchor=document.createElement('a');anchor.href=auto[1];anchor.target='_blank';anchor.rel='noreferrer noopener';anchor.textContent=auto[1];parent.appendChild(anchor);index+=auto[0].length;continue;}
-    const boldItalic=rest.match(/^(\*\*\*|___)(.+?)\1/);
-    if(boldItalic){const strong=document.createElement('strong');const em=document.createElement('em');appendInline(em,boldItalic[2]);strong.appendChild(em);parent.appendChild(strong);index+=boldItalic[0].length;continue;}
-    const strong=rest.match(/^(\*\*|__)(.+?)\1/);
-    if(strong){
-      const before=index===0?'':text[index-1];
-      const after=text[index+strong[0].length]??'';
-      if(!(strong[1]==='__'&&/[A-Za-z0-9]/.test(before)&&/[A-Za-z0-9]/.test(after))){
-        const el=document.createElement('strong');appendInline(el,strong[2]);parent.appendChild(el);index+=strong[0].length;continue;
-      }
-    }
-    const strike=rest.match(/^~~(.+?)~~/);
-    if(strike){const el=document.createElement('del');appendInline(el,strike[1]);parent.appendChild(el);index+=strike[0].length;continue;}
-    const em=rest.match(/^(\*|_)([^\s*_](?:[^*_]*[^\s*_])?)\1/);
-    if(em){
-      const before=index===0?'':text[index-1];
-      const after=text[index+em[0].length]??'';
-      if(!(em[1]==='_'&&/[A-Za-z0-9]/.test(before)&&/[A-Za-z0-9]/.test(after))){
-        const el=document.createElement('em');appendInline(el,em[2]);parent.appendChild(el);index+=em[0].length;continue;
-      }
-    }
-    const next=rest.slice(1).search(/[`*_~\[<\\]/);
-    const chunk=next<0?rest:rest.slice(0,next+1);
-    parent.appendChild(document.createTextNode(chunk));index+=chunk.length;
-  }
-}
-function fenceMatch(line){
-  const match=line.match(/^\s*(`{3,}|~{3,})(.*)$/);
-  if(!match)return null;
-  if(match[1][0]==='`'&&match[2].includes('`'))return null;
-  return {marker:match[1][0],min:match[1].length,info:match[2]};
-}
-function fenceClose(line,fence){
-  const match=line.match(/^\s*(`{3,}|~{3,})\s*$/);
-  return Boolean(match&&match[1][0]===fence.marker&&match[1].length>=fence.min);
-}
-function stripIndent(value,width){
-  let used=0;
-  let index=0;
-  while(index<value.length&&used<width){
-    if(value[index]===' '){used++;index++;}
-    else if(value[index]==='\t'){used+=2;index++;}
-    else break;
-  }
-  return value.slice(index);
-}
-function tableSeparator(line){
-  return /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$/.test(line||'');
-}
-function tableCells(line){
-  let value=line.trim();
-  if(value.startsWith('|'))value=value.slice(1);
-  if(value.endsWith('|'))value=value.slice(0,-1);
-  return value.split('|').map(cell=>cell.trim());
-}
-function indentWidth(value){return value.replace(/\t/g,'  ').length;}
-function tableStart(lines,index){return Boolean(lines[index]&&lines[index].includes('|')&&tableSeparator(lines[index+1]));}
-function blockStart(line){
-  return Boolean(fenceMatch(line))||/^#{1,6}\s+/.test(line)||/^\s*>/.test(line)||/^\s*([-+*]|\d+[.)])\s+/.test(line)||/^\s{0,3}((\*\s*){3,}|(-\s*){3,}|(_\s*){3,})$/.test(line);
-}
-function renderList(lines,state,ordered,indent){
-  const list=document.createElement(ordered?'ol':'ul');
-  while(state.i<lines.length){
-    const match=lines[state.i].match(/^(\s*)([-+*]|\d+[.)])\s+(.*)$/);
-    if(!match)break;
-    const itemIndent=indentWidth(match[1]);
-    const itemOrdered=/\d/.test(match[2]);
-    if(itemIndent<indent||(itemIndent===indent&&itemOrdered!==ordered)||itemIndent>indent)break;
-    if(ordered&&!list.children.length){const start=parseInt(match[2],10);if(Number.isFinite(start)&&start!==1)list.start=Math.min(start,999999);}
-    const item=document.createElement('li');
-    appendInline(item,match[3]);
-    state.i++;
-    while(state.i<lines.length){
-      while(state.i<lines.length){
-        const raw=lines[state.i];
-        if(!raw.trim()||/^\s*([-+*]|\d+[.)])\s+/.test(raw)||!/^\s{2,}/.test(raw))break;
-        const trimmed=raw.trimStart();
-        const fence=fenceMatch(trimmed);
-        if(fence){
-          const strip=indentWidth(raw.slice(0,raw.length-trimmed.length));
-          const language=fence.info.trim().split(/\s+/)[0];
-          const codeLines=[];
-          state.i++;
-          while(state.i<lines.length&&!fenceClose(lines[state.i],fence)){codeLines.push(stripIndent(lines[state.i],strip));state.i++;}
-          if(state.i<lines.length)state.i++;
-          const pre=document.createElement('pre');
-          const code=document.createElement('code');
-          if(language&&/^[A-Za-z0-9_+-]+$/.test(language))code.className='language-'+language;
-          code.textContent=codeLines.join('\n');
-          pre.appendChild(code);item.appendChild(pre);continue;
-        }
-        item.appendChild(document.createElement('br'));appendInline(item,raw.trim());state.i++;
-      }
-      const nested=lines[state.i]?.match(/^(\s*)([-+*]|\d+[.)])\s+(.*)$/);
-      if(!nested||indentWidth(nested[1])<=itemIndent)break;
-      item.appendChild(renderList(lines,state,/\d/.test(nested[2]),indentWidth(nested[1])));
-    }
-    list.appendChild(item);
-  }
-  return list;
-}
-function renderBlocks(root,lines){
-  let index=0;
-  while(index<lines.length){
-    const line=lines[index];
-    if(!line.trim()){index++;continue;}
-    const fence=fenceMatch(line);
-    if(fence){
-      const language=fence.info.trim().split(/\s+/)[0];
-      const codeLines=[];
-      index++;
-      while(index<lines.length&&!fenceClose(lines[index],fence))codeLines.push(lines[index++]);
-      if(index<lines.length)index++;
-      const pre=document.createElement('pre');
-      const code=document.createElement('code');
-      if(language&&/^[A-Za-z0-9_+-]+$/.test(language))code.className='language-'+language;
-      code.textContent=codeLines.join('\n');
-      pre.appendChild(code);root.appendChild(pre);continue;
-    }
-    const heading=line.match(/^(#{1,6})\s+(.*)$/);
-    if(heading){
-      const element=document.createElement('h'+heading[1].length);
-      appendInline(element,heading[2].replace(/\s+#+\s*$/,''));
-      root.appendChild(element);index++;continue;
-    }
-    if(/^\s{0,3}((\*\s*){3,}|(-\s*){3,}|(_\s*){3,})$/.test(line)){root.appendChild(document.createElement('hr'));index++;continue;}
-    if(/^\s*>/.test(line)){
-      const quoteLines=[];
-      while(index<lines.length&&/^\s*>/.test(lines[index]))quoteLines.push(lines[index++].replace(/^\s*>\s?/,''));
-      const quote=document.createElement('blockquote');
-      renderBlocks(quote,quoteLines);
-      root.appendChild(quote);continue;
-    }
-    if(tableStart(lines,index)){
-      const headers=tableCells(line);
-      const aligns=tableCells(lines[index+1]).map(cell=>{const left=cell.startsWith(':'),right=cell.endsWith(':');return left&&right?'center':right?'right':left?'left':'';});
-      index+=2;
-      const wrap=document.createElement('div');wrap.className='table-wrap';
-      const table=document.createElement('table');
-      const head=document.createElement('thead');const headRow=document.createElement('tr');
-      headers.forEach((cell,column)=>{const th=document.createElement('th');if(aligns[column])th.style.textAlign=aligns[column];appendInline(th,cell);headRow.appendChild(th);});
-      head.appendChild(headRow);table.appendChild(head);
-      const body=document.createElement('tbody');
-      while(index<lines.length&&lines[index].trim()&&lines[index].includes('|')){
-        const cells=tableCells(lines[index]);
-        const row=document.createElement('tr');
-        headers.forEach((_,column)=>{const td=document.createElement('td');if(aligns[column])td.style.textAlign=aligns[column];appendInline(td,cells[column]??'');row.appendChild(td);});
-        body.appendChild(row);index++;
-      }
-      if(body.children.length)table.appendChild(body);
-      wrap.appendChild(table);root.appendChild(wrap);continue;
-    }
-    const listMatch=line.match(/^(\s*)([-+*]|\d+[.)])\s+(.*)$/);
-    if(listMatch){
-      const state={i:index};
-      root.appendChild(renderList(lines,state,/\d/.test(listMatch[2]),indentWidth(listMatch[1])));
-      index=state.i;continue;
-    }
-    const paragraphLines=[];
-    const paragraphStart=index;
-    while(index<lines.length){
-      const current=lines[index];
-      if(!current.trim()||blockStart(current)||(index>paragraphStart&&tableStart(lines,index)))break;
-      paragraphLines.push(current);index++;
-    }
-    if(!paragraphLines.length){paragraphLines.push(line);index++;}
-    const paragraph=document.createElement('p');
-    paragraphLines.forEach((part,lineIndex)=>{if(lineIndex)paragraph.appendChild(document.createElement('br'));appendInline(paragraph,part.trim());});
-    root.appendChild(paragraph);
-  }
-}
-function renderMarkdown(text){
-  const root=document.createElement('div');root.className='markdown';
-  renderBlocks(root,text.replace(/\r\n?/g,'\n').split('\n'));
-  return root;
-}
-function renderMarkdownInto(container,text){container.replaceChildren(renderMarkdown(text));}
-function flushMarkdown(targetRun){
-  if(markdownFrame){cancelAnimationFrame(markdownFrame);markdownFrame=0;}
-  if(targetRun){renderMarkdownInto(targetRun.body,targetRun.text);scrollTranscript();}
-}
-function scheduleMarkdown(targetRun){
-  if(markdownFrame)return;
-  markdownFrame=requestAnimationFrame(()=>{
-    markdownFrame=0;
-    if(targetRun&&run===targetRun){renderMarkdownInto(targetRun.body,targetRun.text);scrollTranscript();}
-  });
-}
-function updateComposer(){
-  const live=connected();
-  promptInput.disabled=!live||!agentConfigured;
-  const running=Boolean(run);
-  sendButton.disabled=!live||!agentConfigured||running||!promptInput.value.trim();
-  stopButton.hidden=!running;
-  stopButton.disabled=!running;
-  newChatButton.disabled=running;
-  if(!live)agentHint.textContent='Waiting for the bridge…';
-  else if(!agentConfigured)agentHint.textContent='Assistant not configured on the bridge';
-  else if(running)agentHint.textContent='Working…';
-  else agentHint.textContent=agentModel?`Model: ${agentModel}`:'Ready';
-}
-function startRun(id){
-  clearEmpty();
-  const userMessage=document.createElement('div');
-  userMessage.className='msg user';
-  const userBubble=document.createElement('div');
-  userBubble.className='bubble';
-  userBubble.textContent=promptInput.value.trim();
-  userMessage.appendChild(userBubble);
-  transcript.appendChild(userMessage);
-  const assistantMessage=document.createElement('div');
-  assistantMessage.className='msg assistant';
-  const assistantBubble=document.createElement('div');
-  assistantBubble.className='bubble streaming';
-  const assistantBody=document.createElement('div');
-  assistantBody.className='markdown';
-  assistantBubble.appendChild(assistantBody);
-  assistantMessage.appendChild(assistantBubble);
-  transcript.appendChild(assistantMessage);
-  run={id,text:'',bubble:assistantBubble,body:assistantBody,tools:new Map()};
-  scrollTranscript();
-  updateComposer();
-}
-function addNote(text,error){
-  const note=document.createElement('div');
-  note.className=error?'note error':'note';
-  note.textContent=text;
-  transcript.appendChild(note);
-  scrollTranscript();
-}
-function finishRun(){
-  if(run){flushMarkdown(run);run.bubble.classList.remove('streaming');}
-  run=null;
-  updateComposer();
-}
-function handleAgentEvent(id,event){
-  if(!serverVerified||!id||!run||run.id!==id)return;
-  if(event.kind==='text-delta'){
-    run.text+=event.text;
-    scheduleMarkdown(run);
-    scrollTranscript();
-    return;
-  }
-  if(event.kind==='tool-start'){
-    const chip=document.createElement('div');
-    chip.className='tool';
-    chip.dataset.state='running';
-    const dot=document.createElement('span');
-    dot.className='dot';
-    const name=document.createElement('span');
-    name.className='tool-name';
-    name.textContent=event.name;
-    chip.appendChild(dot);
-    chip.appendChild(name);
-    transcript.appendChild(chip);
-    run.tools.set(event.callId,chip);
-    scrollTranscript();
-    return;
-  }
-  if(event.kind==='tool-result'){
-    const chip=run.tools.get(event.callId);
-    if(chip){chip.dataset.state=event.ok?'ok':'error';chip.title=event.summary||'';}
-    return;
-  }
-  if(event.kind==='done'){
-    if(!run.text&&typeof event.text==='string')run.text=event.text;
-    finishRun();
-    return;
-  }
-  if(event.kind==='stopped'){addNote('Stopped.');finishRun();return;}
-  if(event.kind==='error'){addNote(event.message||'The assistant failed.',true);finishRun();}
-}
-function sendPrompt(){
-  if(!connected()||!agentConfigured||run)return;
-  const text=promptInput.value.trim();
-  if(!text)return;
-  const id=typeof crypto!=='undefined'&&crypto.randomUUID?crypto.randomUUID():`p-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
-  startRun(id);
-  ws.send(JSON.stringify({type:'prompt',id,text}));
-  promptInput.value='';
-  updateComposer();
-}
-function connect(){
-  stopRegistration();
-  inflightKey='';
-  lastHello=null;
-  serverVerified=false;
-  busy=false;
-  agentConfigured=false;
-  agentModel='';
-  run=null;
-  updateComposer();
-  setStatus('Connecting…','connecting');
-  try{ws=new WebSocket(endpoint);}catch(error){setStatus('Connection blocked','error');setTimeout(connect,1500);return;}
-  ws.onopen=()=>{setStatus('Registering file…','connecting');beginHello(fallbackKey,{name:'Figma document',editorType:'figma'});requestFileInfo();registrationTimer=setInterval(requestFileInfo,500);};
-  ws.onerror=()=>setStatus('Bridge unavailable','error');
-  ws.onclose=()=>{stopRegistration();inflightKey='';lastHello=null;serverVerified=false;const retryBusy=busy;busy=false;if(run){flushMarkdown(run);run.bubble.classList.remove('streaming');}const interrupted=Boolean(run);run=null;updateComposer();if(interrupted)addNote('Connection lost. The prompt was interrupted.',true);setStatus(retryBusy?busyText:'Disconnected · retrying','error');setTimeout(connect,1500);};
-  ws.onmessage=e=>{
-    let m;
-    try{m=JSON.parse(e.data);}catch{return;}
-    if(m.type==='challenge'&&typeof m.nonce==='string'&&typeof m.serverNonce==='string'){
-      const fileKey=inflightKey;
-      if(!fileKey)return;
-      lastHello={nonce:m.nonce,serverNonce:m.serverNonce,fileKey};
-      const mac=hmacSha256Hex(token,`hello\u0000${m.nonce}\u0000${fileKey}`);
-      if(fileKey===inflightKey&&ws.readyState===1)ws.send(JSON.stringify({type:'hello',nonce:m.nonce,serverNonce:m.serverNonce,mac,fileKey}));
-      return;
-    }
-    if(m.type==='error'&&m.code==='FILE_BUSY'){busy=true;setStatus(busyText,'error');return;}
-    if(m.type==='error'&&(m.code==='UNAUTHORIZED'||m.code==='STALE_CHALLENGE')){
-      setStatus(m.code==='UNAUTHORIZED'?'Bridge rejected this token':'Challenge expired','error');
-      try{ws.close();}catch{}
-      return;
-    }
-    if(m.type==='ready'){
-      if(!serverVerified){
-        if(!verifyReady(m)){setStatus('Bridge failed the token check','error');try{ws.close();}catch{}return;}
-        serverVerified=true;
-      }
-      inflightKey='';
-      if(info&&m.fileKey===info.fileKey){stopRegistration();busy=false;setStatus('Connected','connected');}
-      else{requestFileInfo();}
-      updateComposer();
-      return;
-    }
-    if(m.type==='agent-info'){
-      if(!serverVerified)return;
-      agentConfigured=m.configured===true;
-      agentModel=typeof m.model==='string'?m.model:'';
-      chatModel.textContent=agentModel;
-      updateComposer();
-      return;
-    }
-    if(m.type==='agent'){handleAgentEvent(m.id,m.event);return;}
-    if(m.method){
-      if(!serverVerified){parent.postMessage({pluginMessage:{type:'response',id:m.id,ok:false,error:{code:'UNVERIFIED_BRIDGE',message:'The bridge has not proved it knows the plugin token'}}},'*');return;}
-      pendingMethods.set(m.id,m.method);
-      parent.postMessage({pluginMessage:{type:'request',id:m.id,method:m.method,params:m.params}},'*');
-    }
-  };
-}
-promptInput.addEventListener('input',updateComposer);
-promptInput.addEventListener('keydown',event=>{
-  if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing){event.preventDefault();composer.requestSubmit();}
-});
-composer.addEventListener('submit',event=>{event.preventDefault();sendPrompt();});
-stopButton.addEventListener('click',()=>{if(run&&connected()){ws.send(JSON.stringify({type:'prompt-cancel',id:run.id}));agentHint.textContent='Stopping…';}});
-newChatButton.addEventListener('click',()=>{
-  if(run)return;
-  transcript.textContent='';
-  const empty=document.createElement('div');
-  empty.className='empty';
-  empty.id='empty';
-  empty.textContent='Ask the assistant to inspect or edit this file. Changes apply to the live document.';
-  transcript.appendChild(empty);
-  if(connected())ws.send(JSON.stringify({type:'prompt-reset'}));
-});
-window.onmessage=e=>{const m=e.data.pluginMessage;if(m?.type==='selection'&&typeof m.count==='number'){selection.textContent=`${m.count} node${m.count===1?'':'s'}`;}if(m?.type==='file-info'){updateFileInfo(m);if(ws?.readyState===1){const {type:_drop,...fileInfo}=m;beginHello(fileInfo.fileKey,fileInfo);}}if(m?.type==='response'&&ws?.readyState===1){const method=pendingMethods.get(m.id);pendingMethods.delete(m.id);if(method==='get_selection'&&m.ok&&Array.isArray(m.result))selection.textContent=`${m.result.length} node${m.result.length===1?'':'s'}`;if(method==='inspect_selection'&&m.ok&&typeof m.result?.selectionCount==='number')selection.textContent=`${m.result.selectionCount} node${m.result.selectionCount===1?'':'s'}`;if(method==='get_metadata'&&m.ok&&m.result)updateFileInfo(m.result);ws.send(JSON.stringify(m));}};
-connect();
-updateComposer();
+/*__UI_JS__*/
 </script>
 </body>
 </html>

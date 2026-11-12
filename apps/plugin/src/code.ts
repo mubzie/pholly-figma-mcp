@@ -2,10 +2,21 @@ import uiHtml from 'virtual:ui-html';
 import { normalizeColor, clamp01 } from '../../server/src/color';
 import { assertConfirm, clampDepth, matchesQuery, paintTarget, selectStyle, shouldCommit, textCharacters } from './policy';
 
-figma.showUI(uiHtml, {width: 420, height: 620});
+figma.showUI(uiHtml, {width: 480, height: 820});
+const maxSelectionIds = 200;
+const selectionMessage = () => {
+  const selection = figma.currentPage.selection;
+  return {
+    type: 'selection',
+    count: selection.length,
+    nodeIds: selection.slice(0, maxSelectionIds).map(node => node.id),
+    truncated: selection.length > maxSelectionIds,
+    pageId: figma.currentPage.id,
+    pageName: figma.currentPage.name
+  };
+};
 figma.on('selectionchange', () => {
-  const count = figma.currentPage.selection.length;
-  figma.ui.postMessage({type:'selection', count});
+  figma.ui.postMessage(selectionMessage());
 });
 
 const changedNodes = new Set<string>();
@@ -23,15 +34,20 @@ const sendFileInfo = () => figma.ui.postMessage({
   pageName: figma.currentPage.name,
   editorType: figma.editorType
 });
+figma.on('currentpagechange', () => {
+  sendFileInfo();
+  figma.ui.postMessage(selectionMessage());
+});
 
 figma.ui.onmessage = async (msg) => {
   if (msg.type === 'resize') {
     const width = Math.round(Number(msg.width));
     const height = Math.round(Number(msg.height));
-    if (Number.isFinite(width) && Number.isFinite(height)) figma.ui.resize(Math.max(320, Math.min(900, width)), Math.max(320, Math.min(900, height)));
+    if (Number.isFinite(width) && Number.isFinite(height)) figma.ui.resize(Math.max(360, Math.min(1200, width)), Math.max(480, Math.min(1200, height)));
     return;
   }
-  if (msg.type === 'ready') { sendFileInfo(); return; }
+  if (msg.type === 'close') { figma.closePlugin(); return; }
+  if (msg.type === 'ready') { sendFileInfo(); figma.ui.postMessage(selectionMessage()); return; }
   if (msg.type !== 'request') return;
   try { const result = await execute(msg.method, msg.params ?? {}); figma.ui.postMessage({type:'response', id:msg.id, ok:true, result}); }
   catch (e) { figma.ui.postMessage({type:'response', id:msg.id, ok:false, error:{code:'PLUGIN_ERROR',message:e instanceof Error?e.message:String(e)}}); }

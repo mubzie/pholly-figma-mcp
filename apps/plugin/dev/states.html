@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pholly UI states</title>
+<style>
+  :root{font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#1B1B1F}
+  *{box-sizing:border-box}
+  body{margin:0;padding:32px;background:#EEE9E1}
+  h1{margin:0 0 6px;font-size:20px;font-weight:600;letter-spacing:-.02em}
+  p{margin:0 0 24px;color:#6B6B73;font-size:13px}
+  .grid{display:grid;grid-template-columns:repeat(3,480px);gap:28px;align-items:start}
+  .cell{display:flex;flex-direction:column;gap:8px}
+  .label{display:flex;align-items:center;gap:8px;color:#4A4A52;font-size:12px;font-weight:600}
+  .index{display:grid;place-items:center;width:20px;height:20px;border-radius:6px;background:#FFFFFF;color:#6B6B73;font-size:11px;box-shadow:0 0 0 1px #E4E0DA}
+  iframe{display:block;width:480px;height:820px;border:0;border-radius:24px;background:#FBFAF8;box-shadow:0 20px 50px rgba(40,30,70,.14),0 0 0 1px rgba(0,0,0,.05)}
+  body.single{padding:0;background:#FBFAF8}
+  body.single .grid{display:block}
+  body.single .cell{gap:0}
+  body.single .label,body.single h1,body.single p{display:none}
+  body.single iframe{border-radius:0;box-shadow:none}
+</style>
+</head>
+<body>
+<h1>Pholly plugin UI states</h1>
+<p>480×820 fixture previews. Add <code>?state=empty</code> for a single state.</p>
+<div class="grid" id="grid"></div>
+<script>
+const fixtures={
+  empty:{
+    screen:'empty',
+    fileName:'Design file - Turn Random',
+    pageName:'Design Inspo',
+    model:'deepseek-flash'
+  },
+  selection:{
+    screen:'empty',
+    fileName:'Design file - Turn Random',
+    pageName:'Design Inspo',
+    model:'deepseek-flash',
+    selectionCount:3,
+    selectionIds:['12:34','56:78','90:12']
+  },
+  streaming:{
+    screen:'streaming',
+    fileName:'Design file - Turn Random',
+    pageName:'Design Inspo',
+    model:'deepseek-flash',
+    prompt:'rename the PocketApp color style to “New Color Style”',
+    response:'The styles in this file closely mirror the PocketApp color values, so I’m checking whether a different bridge tool can edit them',
+    steps:[
+      {name:'get_styles',arguments:{},ok:true,summary:'Read paint styles',duration:0.4},
+      {name:'find_nodes',arguments:{query:'PocketApp'},ok:true,summary:'Searched “PocketApp”',duration:0.8},
+      {name:'find_text',arguments:{query:'PocketApp'},ok:true,summary:'Matched 2 text layers',duration:1.1},
+      {name:'batch',arguments:{operations:[{method:'rename_style'},{method:'rename_style'},{method:'rename_style'}]},ok:false,summary:'Rename unsupported',duration:2.4}
+    ]
+  },
+  failed:{
+    screen:'failed',
+    fileName:'Design file - Turn Random',
+    pageName:'Design Inspo',
+    model:'deepseek-flash',
+    prompt:'rename the PocketApp color style to “New Color Style”',
+    response:'**I wasn’t able to complete this one.**\n\nYour file has paint styles (`Primary/*`, `Green/*`, `Image/*`), but the bridge has **no style-editing capability** in this session. I also couldn’t isolate the PocketApp style’s ID.',
+    steps:[
+      {name:'batch',arguments:{operations:[{method:'rename_style'}]},ok:false,summary:'Rename unsupported',duration:0.8},
+      {name:'batch',arguments:{operations:[{method:'rename_style'}]},ok:false,summary:'Rename unsupported',duration:0.8},
+      {name:'batch',arguments:{operations:[{method:'rename_style'}]},ok:false,summary:'Rename unsupported',duration:0.8}
+    ]
+  },
+  success:{
+    screen:'success',
+    fileName:'Design file - Turn Random',
+    pageName:'Design Inspo',
+    model:'deepseek-flash',
+    prompt:'rename the PocketApp color style to “New Color Style”',
+    selectionCount:3,
+    selectionIds:['12:34','56:78','90:12'],
+    selection:{count:3,nodeIds:['12:34','56:78','90:12']},
+    response:'**Done.** The style is renamed everywhere it’s used, so linked layers keep their color.',
+    steps:[
+      {name:'get_styles',arguments:{type:'PAINT'},ok:true,summary:'Read paint styles',duration:0.4},
+      {name:'get_selection',arguments:{},ok:true,summary:'Read the selection',duration:0.5},
+      {name:'rename_style',arguments:{name:'PocketApp',newName:'New Color Style'},ok:true,summary:'Renamed the style',duration:0.7},
+      {name:'get_styles',arguments:{query:'New Color Style'},ok:true,summary:'Verified the style',duration:0.5}
+    ],
+    result:{total:12,nodes:[{id:'1:1',name:'PocketApp'}]}
+  },
+  settings:{
+    screen:'settings',
+    fileName:'Design file - Turn Random',
+    pageName:'Design Inspo',
+    model:'deepseek-flash'
+  },
+  disconnected:{
+    screen:'disconnected',
+    fileName:'Design file - Turn Random',
+    pageName:'Design Inspo',
+    model:'deepseek-flash'
+  }
+};
+const params=new URLSearchParams(location.search);
+const requested=params.get('state');
+const states=requested?[requested]:['empty','selection','streaming','failed','success','settings','disconnected'];
+if(requested)document.body.classList.add('single');
+const grid=document.getElementById('grid');
+const labels={empty:'Empty',selection:'Selection attached',streaming:'Streaming',failed:'Failed result',success:'Success',settings:'Settings',disconnected:'Disconnected'};
+for(const state of states){
+  const fixture=fixtures[state];
+  if(!fixture)continue;
+  const cell=document.createElement('section');
+  cell.className='cell';
+  const label=document.createElement('div');
+  label.className='label';
+  const index=document.createElement('span');
+  index.className='index';
+  index.textContent=String(states.indexOf(state)+1);
+  label.append(index,document.createTextNode(labels[state]));
+  const frame=document.createElement('iframe');
+  frame.dataset.state=state;
+  frame.title=`Pholly ${labels[state]} state`;
+  frame.src='../dist/ui.html?fixture=1';
+  frame.addEventListener('load',()=>{
+    setTimeout(()=>frame.contentWindow.postMessage({type:'pholly-fixture',fixture},'*'),60);
+  });
+  cell.append(label,frame);
+  grid.appendChild(cell);
+}
+</script>
+</body>
+</html>
