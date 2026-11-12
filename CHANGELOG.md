@@ -7,7 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-11-09
+
+> Note: Server package `@mubizzu/pholly-figma-mcp` is bumped to `0.4.0`. The companion Figma plugin `@pholly/figma-plugin` remains at `0.3.0` as the bridge wire protocol remains fully backward-compatible.
+
 ### Added
+- Configuration CLI for profile and secrets management: `config path`, `config show`, `config set`, `config use`, `config unset`, `config set-key`, `config unset-key`, `config migrate-key`, `config test`, `config models`, `config init`, and `doctor`.
+- Configuration schema v1 supporting multi-provider profiles (`openai`, `ollama`, `groq`, `deepseek`, `openrouter`, etc.) with atomic writes, `.bak` backups, and owner-only `0600` permissions.
+- Secure secret references: `keychain:<profile>`, `env:NAME`, and `file:/path` with lazy resolution at provider-call time and restricted file fallback on headless systems.
+- Hot reload: the running bridge detects config changes, debounces, and swaps the provider config before the next prompt without restarting. Connected plugins receive live `agent-info` updates.
+- Leader introspection: authenticated `GET /config` endpoint and `config show --remote` with mutual leader proof verification.
+- Pre-flight diagnostics: `config test` against `GET /models` (optional `--completion`) and `doctor` checking permissions, JSON validity, network, secret refs, and disk/leader mismatches.
+- Secret redaction: API keys are masked as `…abcd` across all CLI commands, logs, and HTTP responses.
+- Provider presets for OpenAI, OpenRouter, DeepSeek, Groq, Together AI, Fireworks AI, Ollama, LM Studio, and vLLM.
 - `rename_style` renames a local paint, text, effect, or grid style by ID or unique name. `get_styles` accepts an optional `type` and name `query`, so large style libraries can be searched instead of truncated.
 - Assistant replies render Markdown (headings, lists, tables, fenced code, links) from DOM nodes. Raw HTML stays text, and links are limited to `http(s)` and `mailto`.
 - In-plugin assistant: a prompt box in the Figma plugin streams an OpenAI-compatible, tool-calling agent loop through the local bridge and the existing plugin tools. Configure it with `PHOLLY_LLM_BASE_URL`, `PHOLLY_LLM_MODEL`, and `PHOLLY_LLM_API_KEY`, or `$XDG_CONFIG_HOME/pholly-figma-mcp/config.json`.

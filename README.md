@@ -6,7 +6,7 @@ See [CHANGELOG.md](CHANGELOG.md) for release history.
 
 ## Status
 
-`0.3.0`. This is the first source release after the security fix pass. npm still serves `0.2.1`; that published package sends the raw bridge token on the WebSocket and follows an unproven local port. Do not install from npm until a release matching this source is published. The changelog calls out the breaking changes.
+`0.4.0` (server: `0.4.0`, plugin package: `0.3.0`). This release adds configuration schema v1, multi-provider profiles, hot reload, diagnostics, and secure secret references. See [CHANGELOG.md](CHANGELOG.md) and [docs/config.md](docs/config.md) for the configuration guide and release history.
 
 The source supports MCP stdio, the live plugin bridge, multi-file routing, document/style/variable inspection, common node editing, image creation, component and instance authoring, variable creation and binding, batch edits, declarative tree rendering, gradients, effects, strokes, visibility, search, screenshots, design-token extraction, and an optional in-plugin assistant.
 
@@ -49,29 +49,30 @@ Your MCP client starts the server automatically. For bridge-only debugging you m
 
 ## Prompt from Figma
 
-The plugin also has a prompt box, so you can work without switching to the MCP client. The agent loop runs in the local bridge and calls the same tools through the same plugin connection. It uses an OpenAI-compatible `/chat/completions` provider with tool calling.
+The plugin also has an in-plugin assistant box, so you can work directly inside Figma. The agent loop runs in the local bridge and calls the same tools through the same plugin connection using an OpenAI-compatible `/chat/completions` provider with tool calling.
 
-Set the provider before starting the bridge:
+### Fast Setup via CLI
+
+Run the interactive configuration wizard:
 
 ```bash
-export PHOLLY_LLM_BASE_URL="https://api.openai.com/v1"
-export PHOLLY_LLM_API_KEY="sk-..."
-export PHOLLY_LLM_MODEL="gpt-4.1-mini"   # the model must support tool calling
-npm start                               # or restart the MCP client that starts the server
+pholly-figma-mcp config init
 ```
 
-Or write `$XDG_CONFIG_HOME/pholly-figma-mcp/config.json` (fallback `~/.config/pholly-figma-mcp/config.json`, mode `0600`). Environment values override the file:
+Or configure a profile directly:
 
-```json
-{
-  "llm": {
-    "baseUrl": "https://api.openai.com/v1",
-    "apiKey": "sk-...",
-    "model": "gpt-4.1-mini",
-    "maxIterations": 24
-  }
-}
+```bash
+pholly-figma-mcp config set --profile openai --base-url https://api.openai.com/v1 --model gpt-4.1-mini
+pholly-figma-mcp config set-key --profile openai    # securely stores key in OS keychain
+pholly-figma-mcp config test                        # verifies provider connectivity
+pholly-figma-mcp doctor                             # runs system & config diagnostics
 ```
+
+Hot reload is enabled by default: switching profiles (`pholly-figma-mcp config use <profile>`) or updating models is picked up live by the bridge without needing a restart.
+
+See [docs/config.md](docs/config.md) for the complete CLI manual, secret reference types, and schema details.
+
+Environment variables (`PHOLLY_LLM_BASE_URL`, `PHOLLY_LLM_API_KEY`, `PHOLLY_LLM_MODEL`) and legacy single-object `config.json` remain fully supported and override file defaults.
 
 For a local model, point `baseUrl` at its OpenAI-compatible endpoint, for example `http://127.0.0.1:11434/v1` for Ollama. Loopback providers may omit `apiKey`; non-loopback providers require one. Use `config.json` when multiple MCP clients may start the bridge, because the process that owns the port, not every client, serves the plugin.
 
