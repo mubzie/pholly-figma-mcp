@@ -1,6 +1,6 @@
 {
   "name": "@mubizzu/pholly-figma-mcp",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Local-first MCP bridge for reading and editing live Figma documents",
   "license": "MIT",
   "repository": {
@@ -31,6 +31,9 @@
   },
   "dependencies": {
     "ws": "^8.18.0"
+  },
+  "optionalDependencies": {
+    "@napi-rs/keyring": "^2.1.2"
   },
   "devDependencies": {
     "@pholly/figma-protocol": "0.1.0",

@@ -31,10 +31,18 @@ export type AgentEvent =
   | { kind: 'stopped' }
   | { kind: 'error'; code: string; message: string };
 
+export interface AgentSelection {
+  count: number;
+  nodeIds: string[];
+  truncated?: boolean;
+  pageId?: string;
+}
+
 export interface AgentPromptMessage {
   type: 'prompt';
   id: string;
   text: string;
+  selection?: AgentSelection;
 }
 
 export interface AgentCancelMessage {

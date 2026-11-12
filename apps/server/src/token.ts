@@ -2,11 +2,7 @@ import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { restrictToOwner } from './owner-only.js';
-import { configDir } from './config.js';
-
-function tokenFilePath(): string {
-  return join(configDir(), 'token');
-}
+import { configDir, tokenFilePath } from './paths.js';
 
 export function getOrCreateToken(): string {
   const fromEnv = process.env.PHOLLY_TOKEN;
@@ -76,4 +72,29 @@ export function isReservedFileKey(value: string): boolean {
 export function macMatches(expected: string, provided: unknown): boolean {
   if (typeof provided !== 'string' || provided.length !== expected.length) return false;
   return timingSafeEqual(Buffer.from(expected), Buffer.from(provided));
+}
+
+/**
+ * Follower/CLI proof check: challenge a running bridge on `port` using `/prove`
+ * and verify it can calculate the expected MAC over a fresh nonce using `token`.
+ * Prevents leaking the bearer token to an untrusted local listener.
+ */
+export async function proveLeader(port: number, token: string, timeoutMs = 2000): Promise<boolean> {
+  const nonce = randomBytes(32).toString('hex');
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), timeoutMs);
+    timeout.unref();
+
+    const response = await fetch(`http://127.0.0.1:${port}/prove?nonce=${nonce}`, {
+      headers: { Host: '127.0.0.1' },
+      signal: controller.signal
+    });
+    clearTimeout(timeout);
+    if (!response.ok) return false;
+    const body = await response.json() as { mac?: unknown };
+    return macMatches(bridgeMac(token, 'prove', nonce, 'leader'), body.mac);
+  } catch {
+    return false;
+  }
 }

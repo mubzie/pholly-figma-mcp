@@ -25,6 +25,7 @@ function startFakeLlm(): Promise<Server> {
     req.on('end', () => {
       let body: any = {};
       try { body = JSON.parse(raw); } catch { /* keep defaults */ }
+      llmBodies.push(body);
       const messages: any[] = Array.isArray(body.messages) ? body.messages : [];
       const lastUserIndex = messages.map(message => message.role).lastIndexOf('user');
       const lastUser = lastUserIndex >= 0 ? messages[lastUserIndex] : undefined;
@@ -151,6 +152,7 @@ let llm: Server;
 let plugin: WebSocket;
 let info: any;
 const methods: any[] = [];
+const llmBodies: any[] = [];
 
 test.before(async () => {
   llm = await startFakeLlm();
@@ -186,6 +188,15 @@ test('streams a prompt through a tool round', async () => {
   assert.equal(done.event.text, 'All done.');
   assert.equal(methods.at(-1)?.method, 'get_selection');
   assert.equal(methods.at(-1)?.fileKey, 'agent-file');
+});
+
+test('passes an attached selection into the agent context', async () => {
+  plugin.send(JSON.stringify({ type: 'prompt', id: 'selection-1', text: 'Rename these', selection: { count: 2, nodeIds: ['1:2', '3:4'], pageId: '0:1' } }));
+  const done = await nextAgent(plugin, message => message.id === 'selection-1' && message.event.kind === 'done');
+  assert.equal(done.event.text, 'All done.');
+  const system = llmBodies.at(-1)?.messages?.find((message: any) => message.role === 'system')?.content;
+  assert.match(system, /Figma selection of 2 nodes on page 0:1/);
+  assert.match(system, /1:2, 3:4/);
 });
 
 test('rejects a prompt from a socket that has not registered', async () => {
