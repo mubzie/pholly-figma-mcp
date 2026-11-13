@@ -399,9 +399,9 @@ Tasks:
    - presets supply base URL only; the model stays user-supplied.
 3. `config models`: query `GET /models`, print ids, optionally set the active model.
 4. Docs:
-   - `docs/config.md` with every command, schema, precedence, keychain, doctor output;
+   - `../config.md` with every command, schema, precedence, keychain, doctor output;
    - README update: quick start, swap model/key, migration from env vars;
-   - `config.example.json`;
+   - `../config.example.json`;
    - CHANGELOG entry.
 5. Release:
    - bump to `0.4.0` (minor; no breaking tool/plugin changes);
@@ -439,7 +439,7 @@ apps/server/src/
   cli/*.test.ts              command tests
 docs/
   config.md                  user documentation
-config.example.json
+docs/config.example.json
 ```
 
 ## 12. Testing plan
@@ -521,6 +521,6 @@ config.example.json
 - [ ] Keychain path works on macOS, Windows, and Linux, with a documented fallback.
 - [ ] Existing env/file users see no behavior change.
 - [ ] Unit, integration, and security tests pass; manual matrix recorded.
-- [ ] `README.md`, `docs/config.md`, `config.example.json`, and `CHANGELOG.md` updated.
+- [ ] `README.md`, `../config.md`, `../config.example.json`, and `CHANGELOG.md` updated.
 - [ ] `0.4.0` published and smoke-tested from a clean install.
 - [ ] No secret appears in any output, log, or endpoint.
