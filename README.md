@@ -47,6 +47,43 @@ Codex itself normally uses TOML. Use the same command and arguments in whichever
 
 Your MCP client starts the server automatically. For bridge-only debugging you may run `npm start`; do not also launch a second manual copy unless you are testing follower behavior. The default port is 1995. `/ping` is open; the other endpoints require the bearer token or the plugin handshake. Check the default with `curl http://127.0.0.1:1995/ping`.
 
+## Check the bridge and the plugin
+
+A running bridge and a connected Figma plugin are separate states. An MCP client showing "connected" only means the stdio server started; it does not mean the plugin registered.
+
+```bash
+# Is the bridge process and port up?
+pgrep -af 'apps/server/dist/index.js'
+ss -ltnp | grep 1995
+
+# Bridge health. "files" is the number of registered plugins.
+curl -fsS http://127.0.0.1:1995/ping
+
+# Which files are registered? Requires the bearer token.
+TOKEN=$(cat "${XDG_CONFIG_HOME:-$HOME/.config}/pholly-figma-mcp/token")
+curl -fsS -H "Authorization: Bearer $TOKEN" http://127.0.0.1:1995/files
+```
+
+Interpretation:
+
+- No listener, or `curl` fails: the bridge is not running.
+- `{"ok":true,"files":0,...}` or `/files` returning `[]`: the bridge is up, but no plugin is connected.
+- `files:1` and one `/files` entry: the plugin is connected. With `files:2+`, pass the matching `fileKey` to tools.
+- If the plugin says "Connected" but `/files` is empty, the plugin and bridge are not talking to the same bridge.
+
+Start it manually when debugging:
+
+```bash
+npm start
+# or detached, with a log:
+nohup npm start >/tmp/pholly-start.log 2>&1 &
+tail -f /tmp/pholly-start.log
+```
+
+Stop the manual bridge with `pkill -f 'apps/server/dist/index.js'` or the PID from `pgrep`. If `npm start` prints `using existing bridge`, another bridge already owns the port; do not start a second one. Normally, let the MCP client start the server. If the plugin was opened before the bridge, run it again after the bridge is listening.
+
+If Figma runs on Windows and the bridge runs in WSL, verify reachability from Windows with `curl.exe http://localhost:1995/ping`. A failure there is a WSL networking issue, not a plugin issue; see [WSL](#wsl).
+
 ## Prompt from Figma
 
 The plugin also has an in-plugin assistant box, so you can work directly inside Figma. The agent loop runs in the local bridge and calls the same tools through the same plugin connection using an OpenAI-compatible `/chat/completions` provider with tool calling.
@@ -151,14 +188,16 @@ If the MCP client and the bridge run inside WSL and Figma runs on Windows, Windo
 ## Troubleshooting
 
 - **Plugin loops between "Connecting…" and "Disconnected · retrying"**: the imported plugin is stale or was stamped with another token. Delete it under **Plugins → Development**, run `setup`, and re-import the generated `pholly-figma-plugin/manifest.json`.
-- **`list_files` returns `[]`**: the plugin is not connected. Make sure it is running in a design file and the status chip shows "Connected".
+- **`list_files` returns `[]`**: check `curl -fsS http://127.0.0.1:1995/ping`; if `files` is `0`, the bridge is up but the plugin is not registered. Run the plugin in a design file and wait for the status chip to show "Connected".
+- **Plugin says "Connected" but tools return no file**: the plugin and the MCP client are connected to different bridge processes, or the bridge restarted. Run `list_files` again and check `/ping`.
+- **Plugin says "Bridge unavailable"**: nothing is listening on the stamped port. Start the bridge, then check the port or the WSL note above.
 - **Bridge rejected this token**: the imported plugin was stamped for a different token, or the plugin was imported from an unstamped `dist/` build. Re-run `setup` on the same machine the bridge runs on, then re-import.
 - **`create_image` rejects a local URL**: that is intentional. Use a public URL, inline the bytes as a data URI, or set `PHOLLY_ALLOW_PRIVATE_IMAGE_HOSTS=1` for a trusted local server.
 - **`render_design` refuses to delete**: pass `confirmDelete: true` only when the reconcile tree is intentional. Omitting `children` never deletes anything.
 
 ## Packaging
 
-The server package is `@mubizzu/pholly-figma-mcp`. `npm run pack` produces a tarball for `0.3.0` containing:
+The server package is `@mubizzu/pholly-figma-mcp`. `npm run pack` produces a tarball for `0.4.0` containing:
 
 - `dist/` — the compiled MCP server with the `pholly-figma-mcp` binary
 - `plugin/` — the bundled Figma plugin (`code.js`, `ui.html`, `manifest.json`)
