@@ -66,3 +66,50 @@ test('test scaffolding helpers behave as expected', async () => {
   assert.equal(await keychain.deleteSecret('svc', 'acct'), true);
   assert.equal(await keychain.getSecret('svc', 'acct'), null);
 });
+
+import { join } from 'node:path';
+import { writeConfigFile } from './config/store.js';
+import { createConfigState } from './config/watch.js';
+
+test('CFG-003 regression: dispatchCli returns options and serve passes configPath through', async () => {
+  // dispatchCli('serve --config X') must return handled:false with options.configPath set
+  const serveResult = await dispatchCli(['--config', '/tmp/team.json', 'serve']);
+  assert.equal(serveResult.handled, false);
+  assert.equal(serveResult.options.configPath, '/tmp/team.json');
+
+  // No command also returns options
+  const bareResult = await dispatchCli(['--config', '/tmp/other.json']);
+  assert.equal(bareResult.handled, false);
+  assert.equal(bareResult.options.configPath, '/tmp/other.json');
+
+  // Handled commands also return options
+  const helpResult = await dispatchCli(['--config', '/tmp/ignored.json', '--help']);
+  assert.equal(helpResult.handled, true);
+  assert.equal(helpResult.options.configPath, '/tmp/ignored.json');
+});
+
+test('CFG-003 regression: createConfigState with custom path loads that file', async () => {
+  await withConfigHome(async dir => {
+    const customPath = join(dir, 'custom-team-config.json');
+
+    // Write a config with a distinctive model name to tell it apart from the home default
+    writeConfigFile(customPath, {
+      version: 1,
+      llm: {
+        active: 'team',
+        profiles: {
+          team: {
+            baseUrl: 'http://127.0.0.1:11434/v1',
+            model: 'custom-team-model-42'
+          }
+        }
+      }
+    });
+
+    const state = createConfigState(customPath);
+    assert.equal(state.current?.model, 'custom-team-model-42',
+      'createConfigState must load the model from the custom path');
+    assert.equal(state.configPath, customPath,
+      'configPath must reflect the custom file');
+  });
+});

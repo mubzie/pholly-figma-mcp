@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { withConfigHome, withFakeFetch } from './test-scaffolding.js';
 import { writeConfigFile } from './config/store.js';
@@ -134,9 +134,11 @@ test('doctor identifies configuration status and emits structured report', async
 test('doctor resolves secret refs and probes provider with effective key', async () => {
   await withConfigHome(async dir => {
     const configPath = join(dir, 'pholly-figma-mcp', 'config.json');
-    const keyPath = join(dir, 'secret.key');
+    const secretsDir = join(dir, 'pholly-figma-mcp', 'secrets');
+    mkdirSync(secretsDir, { recursive: true, mode: 0o700 });
+    const keyPath = join(secretsDir, 'secret.key');
     const secretKey = 'sk-from-file-secret-999';
-    writeFileSync(keyPath, `${secretKey}\n`);
+    writeFileSync(keyPath, `${secretKey}\n`, { mode: 0o600 });
 
     writeConfigFile(configPath, {
       version: 1,

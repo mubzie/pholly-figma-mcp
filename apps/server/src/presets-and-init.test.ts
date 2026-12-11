@@ -6,6 +6,7 @@ import { withConfigHome, withFakeFetch } from './test-scaffolding.js';
 import { PROVIDER_PRESETS, getPreset } from './config/presets.js';
 import { readConfigFile } from './config/store.js';
 import { dispatchCli } from './cli.js';
+import { resolveInitProfileName } from './cli/config.js';
 
 test('provider presets contain OpenAI, Groq, DeepSeek, Ollama and normalize IDs', () => {
   assert.ok(PROVIDER_PRESETS.length >= 7);
@@ -49,7 +50,24 @@ test('config init --non-interactive writes configuration and sets active profile
     assert.equal(config?.llm?.profiles?.deepseek?.model, 'deepseek-chat');
     assert.equal(config?.llm?.profiles?.deepseek?.apiKeyRef, 'env:DEEPSEEK_API_KEY');
 
-    // 3. Custom base-url without model in non-interactive fails and writes no orphan keys
+    // 3. Using --profile with --preset saves under the explicit profile name
+    const profileRes = await dispatchCli([
+      '--config', configPath,
+      'config', 'init',
+      '--non-interactive',
+      '--preset', 'deepseek',
+      '--profile', 'work-deepseek',
+      '--model', 'deepseek-chat',
+      '--key-ref', 'env:WORK_KEY'
+    ]);
+    assert.equal(profileRes.exitCode, 0);
+
+    const updatedConfig = readConfigFile(configPath);
+    assert.equal(updatedConfig?.llm?.active, 'work-deepseek');
+    assert.equal(updatedConfig?.llm?.profiles?.['work-deepseek']?.baseUrl, 'https://api.deepseek.com/v1');
+    assert.equal(updatedConfig?.llm?.profiles?.['work-deepseek']?.apiKeyRef, 'env:WORK_KEY');
+
+    // 4. Custom base-url without model in non-interactive fails and writes no orphan keys
     const missingModelRes = await dispatchCli([
       '--config', configPath,
       'config', 'init',
@@ -60,6 +78,22 @@ test('config init --non-interactive writes configuration and sets active profile
     assert.equal(missingModelRes.exitCode, 2);
     assert.equal(existsSync(join(dir, 'pholly-figma-mcp', 'secrets', 'custom.key')), false);
   });
+});
+
+test('resolveInitProfileName honors explicit --profile and falls back to preset id or default', () => {
+  // Explicit profile always wins
+  assert.equal(resolveInitProfileName('work-profile', 'openai'), 'work-profile');
+  assert.equal(resolveInitProfileName('custom', undefined), 'custom');
+  assert.equal(resolveInitProfileName('  trimmed  ', 'deepseek'), 'trimmed');
+
+  // Without explicit profile, falls back to preset ID
+  assert.equal(resolveInitProfileName(undefined, 'openai'), 'openai');
+  assert.equal(resolveInitProfileName('', 'groq'), 'groq');
+  assert.equal(resolveInitProfileName('   ', 'anthropic'), 'anthropic');
+
+  // Without either, defaults to 'default'
+  assert.equal(resolveInitProfileName(undefined, undefined), 'default');
+  assert.equal(resolveInitProfileName('', ''), 'default');
 });
 
 test('config models lists available models and updates active model with --set', async () => {

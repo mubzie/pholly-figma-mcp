@@ -114,7 +114,7 @@ Instead of keeping plaintext API keys in `config.json`, Pholly supports secure s
 |---|---|
 | `keychain:<account>` | Retrieved securely from the OS Keychain / Credential Manager (via `@napi-rs/keyring`; falls back to restricted `0600` file if unavailable) |
 | `env:VARIABLE_NAME` | Read from environment variable |
-| `file:/path/to/key` | Read from an owner-only restricted file (trimmed trailing newlines) |
+| `file:/path/to/key` | Read from an owner-only restricted file (`0600` on Unix) inside the Pholly secrets directory (`$XDG_CONFIG_HOME/pholly-figma-mcp/secrets/`, trimmed trailing newlines) |
 
 ---
 

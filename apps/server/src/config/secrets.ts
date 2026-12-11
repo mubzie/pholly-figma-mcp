@@ -1,6 +1,6 @@
-import { chmodSync, existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { configDir } from '../paths.js';
 import { restrictToOwner } from '../owner-only.js';
 import { ConfigError } from './errors.js';
@@ -191,13 +191,61 @@ export async function resolveSecretRef(
     if (!existsSync(expanded)) {
       throw new ConfigError('CONFIG_KEY_MISSING', `Secret reference "${trimmed}" failed: file "${expanded}" not found`);
     }
+
+    const secretsDir = defaultSecretsDir();
+    if (!existsSync(secretsDir)) {
+      throw new ConfigError(
+        'CONFIG_FILE_ERROR',
+        `Secret reference "${trimmed}" failed: file "${expanded}" resolves outside secrets directory "${secretsDir}"`
+      );
+    }
+
+    let realFile: string;
+    let realSecretsDir: string;
     try {
-      const content = readFileSync(expanded, 'utf8').replace(/[\r\n]+$/, '');
+      realSecretsDir = realpathSync(secretsDir);
+      realFile = realpathSync(expanded);
+    } catch (err: any) {
+      throw new ConfigError('CONFIG_FILE_ERROR', `Secret reference "${trimmed}" failed to resolve path: ${err.message}`);
+    }
+
+    const rel = relative(realSecretsDir, realFile);
+    if (!rel || rel.startsWith('..') || isAbsolute(rel)) {
+      throw new ConfigError(
+        'CONFIG_FILE_ERROR',
+        `Secret reference "${trimmed}" failed: file "${expanded}" resolves outside secrets directory "${secretsDir}"`
+      );
+    }
+
+    let stat;
+    try {
+      stat = statSync(realFile);
+    } catch (err: any) {
+      throw new ConfigError('CONFIG_FILE_ERROR', `Secret reference "${trimmed}" failed to stat file "${expanded}": ${err.message}`);
+    }
+
+    if (!stat.isFile()) {
+      throw new ConfigError('CONFIG_FILE_ERROR', `Secret reference "${trimmed}" failed: "${expanded}" is not a regular file`);
+    }
+
+    if (process.platform !== 'win32') {
+      const mode = stat.mode & 0o777;
+      if (mode !== 0o600) {
+        throw new ConfigError(
+          'CONFIG_FILE_ERROR',
+          `Secret reference "${trimmed}" failed: file "${expanded}" mode must be 0600, got 0${mode.toString(8)}`
+        );
+      }
+    }
+
+    try {
+      const content = readFileSync(realFile, 'utf8').replace(/[\r\n]+$/, '');
       if (!content.trim()) {
         throw new ConfigError('CONFIG_KEY_MISSING', `Secret reference "${trimmed}" failed: file "${expanded}" is empty`);
       }
       return content.trim();
     } catch (err: any) {
+      if (err instanceof ConfigError) throw err;
       throw new ConfigError('CONFIG_FILE_ERROR', `Secret reference "${trimmed}" failed: ${err.message}`);
     }
   }
@@ -298,7 +346,15 @@ export async function removeProfileKey(
     const rawPath = ref.slice('file:'.length).trim();
     const resolvedPath = resolve(expandTilde(rawPath));
     try {
-      if (existsSync(resolvedPath)) unlinkSync(resolvedPath);
+      const secretsDir = defaultSecretsDir();
+      if (existsSync(secretsDir) && existsSync(resolvedPath)) {
+        const realSecretsDir = realpathSync(secretsDir);
+        const realFile = realpathSync(resolvedPath);
+        const rel = relative(realSecretsDir, realFile);
+        if (rel && !rel.startsWith('..') && !isAbsolute(rel)) {
+          unlinkSync(realFile);
+        }
+      }
     } catch {}
   } else {
     // Try both

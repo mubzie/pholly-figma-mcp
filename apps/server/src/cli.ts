@@ -113,7 +113,7 @@ export function isCliCommand(command?: string): boolean {
     command === '--help' || command === '-h' || command === '--version' || command === '-v';
 }
 
-export async function dispatchCli(argv: string[]): Promise<{ handled: boolean; exitCode: number }> {
+export async function dispatchCli(argv: string[]): Promise<{ handled: boolean; exitCode: number; options: CliOptions }> {
   const { command, subArgs, options } = parseCliArgs(argv);
   if (options.noColor) {
     setColorEnabled(false);
@@ -121,44 +121,44 @@ export async function dispatchCli(argv: string[]): Promise<{ handled: boolean; e
 
   if (command === '--help' || command === '-h') {
     printHelp();
-    return { handled: true, exitCode: 0 };
+    return { handled: true, exitCode: 0, options };
   }
 
   if (command === '--version' || command === '-v') {
     printVersion();
-    return { handled: true, exitCode: 0 };
+    return { handled: true, exitCode: 0, options };
   }
 
   if (command === 'setup') {
     const exitCode = runSetupCommand(subArgs);
-    return { handled: true, exitCode };
+    return { handled: true, exitCode, options };
   }
 
   if (command === 'config') {
     const exitCode = await runConfigCommand(subArgs, options);
-    return { handled: true, exitCode };
+    return { handled: true, exitCode, options };
   }
 
   if (command === 'doctor') {
     const exitCode = await runDoctorCommand(subArgs, options);
-    return { handled: true, exitCode };
+    return { handled: true, exitCode, options };
   }
 
   if (command === 'serve') {
-    return { handled: false, exitCode: 0 };
+    return { handled: false, exitCode: 0, options };
   }
 
   if (command && command.startsWith('-')) {
     console.error(`Unknown option: ${command}`);
     printHelp();
-    return { handled: true, exitCode: exitCodeFor('USAGE_ERROR') };
+    return { handled: true, exitCode: exitCodeFor('USAGE_ERROR'), options };
   }
 
   if (command) {
     console.error(`Unknown command: ${command}`);
     printHelp();
-    return { handled: true, exitCode: exitCodeFor('USAGE_ERROR') };
+    return { handled: true, exitCode: exitCodeFor('USAGE_ERROR'), options };
   }
 
-  return { handled: false, exitCode: 0 };
+  return { handled: false, exitCode: 0, options };
 }

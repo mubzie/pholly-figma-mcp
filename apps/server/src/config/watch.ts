@@ -101,9 +101,33 @@ export function startConfigWatcher(
     } catch (err) {
       const error = err instanceof Error ? err : new Error(String(err));
       state.error = error;
-      logger.error(
-        `pholly-figma-mcp: config reload failed: ${error.message} (keeping previous config)`
-      );
+
+      // Distinguish between a corrupt/unreadable file and an intentional config
+      // change that makes resolution fail (e.g. key removed from a non-loopback
+      // profile).  Corrupt JSON or I/O errors mean "keep previous config".
+      // A resolution error on a successfully parsed file means the user's new
+      // intent should be honoured — clear the current config so the old key is
+      // not kept in use.
+      const isParseOrIOError =
+        err instanceof ConfigError &&
+        (err.code === 'CONFIG_INVALID_JSON' || err.code === 'CONFIG_FILE_ERROR');
+
+      if (isParseOrIOError) {
+        logger.error(
+          `pholly-figma-mcp: config reload failed: ${error.message} (keeping previous config)`
+        );
+      } else {
+        // The file was readable and parsed, but resolution failed (e.g.
+        // CONFIG_KEY_MISSING after the operator removed the key).  Honour the
+        // user's intent: disable the assistant until the config is fixed.
+        state.current = null;
+        state.loadedAt = Date.now();
+        logger.error(
+          `pholly-figma-mcp: config reload failed: ${error.message} (assistant disabled until config is fixed)`
+        );
+        options.onReload?.(state);
+      }
+
       return false;
     }
   }

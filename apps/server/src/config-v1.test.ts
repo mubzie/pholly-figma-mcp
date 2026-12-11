@@ -246,6 +246,57 @@ test('CLI config subcommands: set, use, unset, show', async () => {
   });
 });
 
+test('CFG-001 regression: unset whole profile removes it from the file', async () => {
+  await withConfigHome(async dir => {
+    const configPath = join(dir, 'pholly-figma-mcp', 'config.json');
+
+    // Create two profiles: openai (with a plaintext key) and ollama
+    writeConfigFile(configPath, {
+      version: 1,
+      llm: {
+        active: 'openai',
+        profiles: {
+          openai: {
+            baseUrl: 'https://api.openai.com/v1',
+            model: 'gpt-4.1-mini',
+            apiKey: 'sk-test-plaintext-key-1234567890'
+          },
+          ollama: {
+            baseUrl: 'http://127.0.0.1:11434/v1',
+            model: 'llama3.2'
+          }
+        }
+      }
+    });
+
+    // Remove the openai profile via CLI
+    const unsetRes = await dispatchCli([
+      '--config', configPath,
+      'config', 'unset',
+      '--profile', 'openai'
+    ]);
+    assert.equal(unsetRes.exitCode, 0);
+
+    // Verify it is actually gone from the file
+    const afterUnset = readConfigFile(configPath);
+    assert.equal(afterUnset?.llm?.profiles?.openai, undefined,
+      'openai profile must be deleted from the file');
+
+    // The plaintext key must not remain anywhere in the raw file
+    const raw = readFileSync(configPath, 'utf8');
+    assert.equal(raw.includes('sk-test-plaintext-key'), false,
+      'plaintext API key must not survive profile deletion');
+
+    // ollama must still be present
+    assert.ok(afterUnset?.llm?.profiles?.ollama, 'ollama profile must survive');
+    assert.equal(afterUnset?.llm?.profiles?.ollama?.model, 'llama3.2');
+
+    // active must have moved to ollama since openai was active
+    assert.equal(afterUnset?.llm?.active, 'ollama',
+      'active must move to remaining profile when the active one is deleted');
+  });
+});
+
 test('CLI show never exposes plaintext secrets', async () => {
   await withConfigHome(async dir => {
     const configPath = join(dir, 'pholly-figma-mcp', 'config.json');

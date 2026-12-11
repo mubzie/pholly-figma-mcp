@@ -8,6 +8,8 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import WebSocket from 'ws';
 import { dispatchCli } from './cli.js';
+import { withConfigHome, withFakeFetch } from './test-scaffolding.js';
+import { writeConfigFile } from './config/store.js';
 
 const port = 21995;
 const token = 'integration-test-token';
@@ -346,47 +348,81 @@ test('server startup and config watcher write logs to stderr, keeping stdout cle
 });
 
 test('remote CLI commands do not leak token to an unproven leader on dummy listener', async () => {
-  const dummyPort = 28994;
-  const receivedRequests: Array<{ method?: string; url?: string; headers: Record<string, string | string[] | undefined> }> = [];
-
-  const dummyServer = createServer((req, res) => {
-    receivedRequests.push({ method: req.method, url: req.url, headers: req.headers });
-    if (req.url?.startsWith('/prove')) {
-      res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ mac: 'fake-invalid-mac-00000000000000000000000000000000' }));
-      return;
-    }
-    res.writeHead(404, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ error: 'Not found' }));
-  });
-
-  await new Promise<void>((resolve, reject) => {
-    dummyServer.listen(dummyPort, '127.0.0.1', () => resolve());
-    dummyServer.on('error', reject);
-  });
-
-  try {
-    const origPort = process.env.PHOLLY_PORT;
-    process.env.PHOLLY_PORT = String(dummyPort);
-    try {
-      // 1. config show --remote
-      const showResult = await dispatchCli(['config', 'show', '--remote']);
-      assert.equal(showResult.exitCode, 1, 'show --remote must fail when leader proof fails');
-
-      // 2. doctor
-      const doctorResult = await dispatchCli(['doctor', '--json']);
-      assert.ok(doctorResult.exitCode === 0 || doctorResult.exitCode === 1);
-
-      // Verify no request received the bearer token!
-      assert.ok(receivedRequests.length > 0, 'requests should have been sent to probe');
-      for (const r of receivedRequests) {
-        assert.equal(r.headers.authorization, undefined, `Request to ${r.url} must never send authorization without leader proof`);
+  await withConfigHome(async dir => {
+    const configPath = join(dir, 'pholly-figma-mcp', 'config.json');
+    writeConfigFile(configPath, {
+      version: 1,
+      llm: {
+        active: 'test',
+        profiles: {
+          test: {
+            baseUrl: 'http://127.0.0.1:11434/v1',
+            model: 'test-model'
+          }
+        }
       }
+    });
+
+    const dummyPort = 28994;
+    const receivedRequests: Array<{ method?: string; url?: string; headers: Record<string, string | string[] | undefined> }> = [];
+
+    const dummyServer = createServer((req, res) => {
+      receivedRequests.push({ method: req.method, url: req.url, headers: req.headers });
+      if (req.url?.startsWith('/prove')) {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ mac: 'fake-invalid-mac-00000000000000000000000000000000' }));
+        return;
+      }
+      res.writeHead(404, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: 'Not found' }));
+    });
+
+    await new Promise<void>((resolve, reject) => {
+      dummyServer.listen(dummyPort, '127.0.0.1', () => resolve());
+      dummyServer.on('error', reject);
+    });
+
+    const originalFetch = globalThis.fetch;
+    try {
+      await withFakeFetch(
+        async (url, init) => {
+          const urlStr = String(url);
+          if (urlStr.includes(`127.0.0.1:${dummyPort}`) || urlStr.includes(`localhost:${dummyPort}`)) {
+            return originalFetch(url, init);
+          }
+          return new Response(JSON.stringify({ data: [{ id: 'test-model' }] }), { status: 200 });
+        },
+        async () => {
+          const origPort = process.env.PHOLLY_PORT;
+          process.env.PHOLLY_PORT = String(dummyPort);
+          const origLog = console.log;
+          const origErr = console.error;
+          console.log = () => {};
+          console.error = () => {};
+          try {
+            // 1. config show --remote
+            const showResult = await dispatchCli(['config', 'show', '--remote']);
+            assert.equal(showResult.exitCode, 1, 'show --remote must fail when leader proof fails');
+
+            // 2. doctor
+            const doctorResult = await dispatchCli(['doctor', '--json']);
+            assert.ok(doctorResult.exitCode === 0 || doctorResult.exitCode === 1);
+
+            // Verify no request received the bearer token!
+            assert.ok(receivedRequests.length > 0, 'requests should have been sent to probe');
+            for (const r of receivedRequests) {
+              assert.equal(r.headers.authorization, undefined, `Request to ${r.url} must never send authorization without leader proof`);
+            }
+          } finally {
+            console.log = origLog;
+            console.error = origErr;
+            if (origPort !== undefined) process.env.PHOLLY_PORT = origPort;
+            else delete process.env.PHOLLY_PORT;
+          }
+        }
+      );
     } finally {
-      if (origPort !== undefined) process.env.PHOLLY_PORT = origPort;
-      else delete process.env.PHOLLY_PORT;
+      await new Promise(resolve => dummyServer.close(resolve));
     }
-  } finally {
-    await new Promise(resolve => dummyServer.close(resolve));
-  }
+  });
 });

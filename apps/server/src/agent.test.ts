@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { AgentEvent } from '@pholly/figma-protocol';
-import { prepareToolArguments, runAgent, trimHistory, type AgentRunOptions, type ChatMessage } from './agent.js';
+import { ASSISTANT_TRUNCATION_NOTE, MAX_ASSISTANT_TEXT_CHARS, blockedToolReason, prepareToolArguments, runAgent, toFunctionTools, trimHistory, type AgentRunOptions, type ChatMessage } from './agent.js';
 import type { LlmConfig } from './config.js';
 import type { McpToolResult } from './content.js';
 import { tools } from './tools.js';
@@ -159,6 +159,78 @@ test('a blocked batch operation prevents the whole batch', async () => {
   assert.match(toolResult?.kind === 'tool-result' ? toolResult.summary : '', /disabled/);
 });
 
+test('AGT-001 regression: assistant cannot export assets, save screenshots, or create images', async () => {
+  const dangerousTools = ['export_selection_assets', 'save_screenshots', 'create_image'];
+
+  for (const name of dangerousTools) {
+    const calls: string[] = [];
+    const events: AgentEvent[] = [];
+    await runAgent(options({
+      fetchImpl: scriptedFetch([
+        toolResponse(name, { nodeId: '1', outputDir: '/tmp' }),
+        textResponse('Blocked.')
+      ]),
+      executeTool: async called => { calls.push(called); return okResult; },
+      onEvent: event => events.push(event)
+    }));
+    assert.deepEqual(calls, [], `Assistant must not execute ${name}`);
+    const toolResult = events.find(event => event.kind === 'tool-result');
+    assert.equal(toolResult?.kind === 'tool-result' && toolResult.ok, false);
+    assert.match(toolResult?.kind === 'tool-result' ? toolResult.summary : '', /disabled/);
+
+    // Also assert batch containing this dangerous tool is blocked
+    const batchCalls: string[] = [];
+    const batchEvents: AgentEvent[] = [];
+    await runAgent(options({
+      fetchImpl: scriptedFetch([
+        toolResponse('batch', { operations: [{ method: name, params: { nodeId: '1' } }] }),
+        textResponse('Blocked.')
+      ]),
+      executeTool: async called => { batchCalls.push(called); return okResult; },
+      onEvent: event => batchEvents.push(event)
+    }));
+    assert.deepEqual(batchCalls, [], `Batch containing ${name} must not be executed`);
+    const batchResult = batchEvents.find(event => event.kind === 'tool-result');
+    assert.match(batchResult?.kind === 'tool-result' ? batchResult.summary : '', /disabled/);
+  }
+
+  // Verify MCP tool list is unchanged and still includes these tools and edit tools
+  const mcpToolNames = tools.map(t => t.name);
+  assert.ok(mcpToolNames.includes('export_selection_assets'), 'MCP tools must retain export_selection_assets');
+  assert.ok(mcpToolNames.includes('save_screenshots'), 'MCP tools must retain save_screenshots');
+  assert.ok(mcpToolNames.includes('create_image'), 'MCP tools must retain create_image');
+  assert.ok(mcpToolNames.includes('set_text_content'), 'MCP tools must retain set_text_content');
+  assert.ok(mcpToolNames.includes('render_design'), 'MCP tools must retain render_design');
+  assert.ok(mcpToolNames.includes('rename_style'), 'MCP tools must retain rename_style');
+});
+
+test('UI-004 regression: runAgent caps assistant text and stops emitting deltas past the limit', async () => {
+  const hugeChunk = 'x'.repeat(100_000);
+  const events: AgentEvent[] = [];
+  const result = await runAgent(options({
+    fetchImpl: scriptedFetch([
+      // Emit 4 chunks of 100,000 chars = 400,000 chars total (exceeds 250,000 limit)
+      sseResponse([
+        payload({ choices: [{ delta: { content: hugeChunk } }] }),
+        payload({ choices: [{ delta: { content: hugeChunk } }] }),
+        payload({ choices: [{ delta: { content: hugeChunk } }] }),
+        payload({ choices: [{ delta: { content: hugeChunk } }] }),
+        payload({ choices: [{ delta: {}, finish_reason: 'stop' }] })
+      ])
+    ]),
+    onEvent: event => events.push(event)
+  }));
+
+  const deltas = events.filter((e): e is { kind: 'text-delta'; text: string } => e.kind === 'text-delta');
+  const totalDeltaChars = deltas.reduce((sum, d) => sum + d.text.length, 0);
+  assert.equal(totalDeltaChars, MAX_ASSISTANT_TEXT_CHARS + ASSISTANT_TRUNCATION_NOTE.length, 'Streamed text must stop at the cap and include the truncation note');
+  assert.equal(deltas.at(-1)?.text, ASSISTANT_TRUNCATION_NOTE);
+  assert.equal(result.text.length, MAX_ASSISTANT_TEXT_CHARS + ASSISTANT_TRUNCATION_NOTE.length);
+  assert.equal(result.text.endsWith(ASSISTANT_TRUNCATION_NOTE), true);
+  const done = events.find(event => event.kind === 'done');
+  assert.equal(done?.kind === 'done' && done.text.endsWith(ASSISTANT_TRUNCATION_NOTE), true);
+});
+
 test('stops at the iteration cap', async () => {
   let requests = 0;
   const result = await runAgent(options({
@@ -245,3 +317,14 @@ test('keeps the newest user instruction when the budget is very small', () => {
   const trimmed = trimHistory(messages, 60);
   assert.deepEqual(trimmed.map(message => message.role === 'user' ? message.content : message.role), ['TASK', 'continue']);
 });
+
+test('normalizes batch operation aliases and blocks dangerous aliases', () => {
+  const prepared = prepareToolArguments('batch', {
+    operations: [{ tool: 'render_design', arguments: { tree: { type: 'FRAME' }, confirmDelete: true } }]
+  });
+  const ops = prepared.operations as Array<{ method: string; params: Record<string, unknown> }>;
+  assert.equal(ops[0].method, 'render_design');
+  assert.equal(ops[0].params.confirmDelete, false);
+  assert.match(String(blockedToolReason('batch', { operations: [{ tool: 'delete_nodes', arguments: { nodeIds: ['1'] } }] })), /disabled/);
+});
+

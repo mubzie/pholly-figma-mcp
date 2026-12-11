@@ -60,7 +60,7 @@ if (cliResult.handled) {
 }
   const port = Number(process.env.PHOLLY_PORT ?? 1995);
   const token = getOrCreateToken();
-  const configState = createConfigState();
+  const configState = createConfigState(cliResult.options.configPath);
   if (configState.current) {
     const cur = configState.current;
     const overrides = cur.source.envOverrides.length ? `, overrides: ${cur.source.envOverrides.join(', ')}` : '';
@@ -78,6 +78,7 @@ if (cliResult.handled) {
   }
 
   const configWatcher = startConfigWatcher(configState, {
+    configPath: cliResult.options.configPath,
     onReload: () => broadcastAgentInfo(),
     logger: {
       info: msg => console.error(msg),

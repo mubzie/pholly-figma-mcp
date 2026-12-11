@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { withConfigHome, createFakeKeychain } from './test-scaffolding.js';
 import {
@@ -30,14 +30,16 @@ test('resolveSecretRef handles env:, file:, and keychain: references', async () 
     );
 
     // 2. file: ref
-    const secretFile = join(dir, 'secret.key');
-    writeFileSync(secretFile, 'super-file-secret\n');
+    const secretsDir = join(dir, 'pholly-figma-mcp', 'secrets');
+    mkdirSync(secretsDir, { recursive: true, mode: 0o700 });
+    const secretFile = join(secretsDir, 'secret.key');
+    writeFileSync(secretFile, 'super-file-secret\n', { mode: 0o600 });
     const fileVal = await resolveSecretRef(`file:${secretFile}`);
     assert.equal(fileVal, 'super-file-secret');
 
     // Missing file -> hard error
     await assert.rejects(
-      () => resolveSecretRef(`file:${join(dir, 'nonexistent.key')}`),
+      () => resolveSecretRef(`file:${join(secretsDir, 'nonexistent.key')}`),
       (err: any) => err instanceof ConfigError && err.code === 'CONFIG_KEY_MISSING'
     );
 
@@ -277,4 +279,66 @@ test('SystemKeychainAdapter supports @napi-rs/keyring Entry class pattern', asyn
   const deleted = await adapter.deleteSecret('pholly-test', 'openai');
   assert.equal(deleted, true);
   assert.equal(await adapter.getSecret('pholly-test', 'openai'), null);
+});
+
+test('file: secret refs must resolve inside secrets directory with 0600 permissions', async () => {
+  await withConfigHome(async dir => {
+    const secretsDir = join(dir, 'pholly-figma-mcp', 'secrets');
+    mkdirSync(secretsDir, { recursive: true, mode: 0o700 });
+
+    // 1. Ref to temp file outside secrets dir fails
+    const outsideFile = join(dir, 'outside.key');
+    writeFileSync(outsideFile, 'secret-outside\n', { mode: 0o600 });
+    await assert.rejects(
+      () => resolveSecretRef(`file:${outsideFile}`),
+      (err: any) => err instanceof ConfigError && err.code === 'CONFIG_FILE_ERROR' && /outside secrets directory/.test(err.message)
+    );
+
+    // 2. 0600 file inside secrets dir resolves
+    const validFile = join(secretsDir, 'valid.key');
+    writeFileSync(validFile, 'valid-secret\n', { mode: 0o600 });
+    const val = await resolveSecretRef(`file:${validFile}`);
+    assert.equal(val, 'valid-secret');
+
+    // 3. World-readable file inside secrets dir fails (on Unix)
+    if (process.platform !== 'win32') {
+      const worldFile = join(secretsDir, 'world.key');
+      writeFileSync(worldFile, 'world-secret\n', { mode: 0o644 });
+      chmodSync(worldFile, 0o644);
+      await assert.rejects(
+        () => resolveSecretRef(`file:${worldFile}`),
+        (err: any) => err instanceof ConfigError && err.code === 'CONFIG_FILE_ERROR' && /mode must be 0600/.test(err.message)
+      );
+    }
+
+    // 4. Symlink escaping secrets dir fails
+    const symlinkFile = join(secretsDir, 'symlink-escape.key');
+    symlinkSync(outsideFile, symlinkFile);
+    await assert.rejects(
+      () => resolveSecretRef(`file:${symlinkFile}`),
+      (err: any) => err instanceof ConfigError && err.code === 'CONFIG_FILE_ERROR' && /outside secrets directory/.test(err.message)
+    );
+
+    // 5. Path traversal escaping secrets dir fails
+    await assert.rejects(
+      () => resolveSecretRef(`file:${join(secretsDir, '..', '..', 'outside.key')}`),
+      (err: any) => err instanceof ConfigError && err.code === 'CONFIG_FILE_ERROR' && /outside secrets directory/.test(err.message)
+    );
+
+    // 6. Empty file inside secrets dir fails
+    const emptyFile = join(secretsDir, 'empty.key');
+    writeFileSync(emptyFile, '   \n', { mode: 0o600 });
+    await assert.rejects(
+      () => resolveSecretRef(`file:${emptyFile}`),
+      (err: any) => err instanceof ConfigError && err.code === 'CONFIG_KEY_MISSING' && /empty/.test(err.message)
+    );
+
+    // 7. removeProfileKey does not delete files outside secrets directory
+    await removeProfileKey('outside', `file:${outsideFile}`);
+    assert.equal(existsSync(outsideFile), true);
+
+    // 8. removeProfileKey safely removes files inside secrets directory
+    await removeProfileKey('valid', `file:${validFile}`);
+    assert.equal(existsSync(validFile), false);
+  });
 });

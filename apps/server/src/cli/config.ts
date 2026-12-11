@@ -47,6 +47,21 @@ export function parseSubcommandArgs(args: string[]): ParsedCommandArgs {
   return { subcommand, positional, flags };
 }
 
+/**
+ * Resolves the profile name to use during "config init".
+ * If an explicit --profile flag was provided, it takes precedence.
+ * Otherwise, defaults to the preset ID (if chosen), or 'default'.
+ */
+export function resolveInitProfileName(explicitProfile?: string, presetId?: string): string {
+  if (explicitProfile && explicitProfile.trim()) {
+    return explicitProfile.trim();
+  }
+  if (presetId && presetId.trim()) {
+    return presetId.trim();
+  }
+  return 'default';
+}
+
 export async function runConfigSubcommand(args: string[], options: CliOptions): Promise<number> {
   const { subcommand, positional, flags } = parseSubcommandArgs(args);
   const targetConfigPath = options.configPath ?? configFilePath();
@@ -281,6 +296,12 @@ export async function runConfigSubcommand(args: string[], options: CliOptions): 
       if (fieldsToUnset.length > 0) {
         console.log(`Removed fields [${fieldsToUnset.join(', ')}] from profile ${green(profile)}`);
       } else {
+        // Verify the profile is actually gone from the file
+        const verify = readConfigFile(targetConfigPath);
+        if (verify?.llm?.profiles && profile in verify.llm.profiles) {
+          console.error(`Error: profile "${profile}" still present in config after removal.`);
+          return 1;
+        }
         console.log(`Removed profile ${green(profile)}`);
       }
       return 0;
@@ -651,7 +672,8 @@ export async function runConfigSubcommand(args: string[], options: CliOptions): 
   if (subcommand === 'init') {
     const isNonInteractive = Boolean(flags['non-interactive']);
     const presetId = flags.preset as string | undefined;
-    const profileName = (flags.profile as string | undefined) ?? presetId ?? 'default';
+    const explicitProfile = flags.profile as string | undefined;
+    const profileName = resolveInitProfileName(explicitProfile, presetId);
     const baseUrlOverride = flags['base-url'] as string | undefined;
     const modelOverride = flags.model as string | undefined;
 
@@ -662,7 +684,11 @@ export async function runConfigSubcommand(args: string[], options: CliOptions): 
     }
 
     try {
-      validateProfileName(profileName);
+      if (explicitProfile) {
+        validateProfileName(explicitProfile);
+      } else if (isNonInteractive) {
+        validateProfileName(profileName);
+      }
     } catch (err) {
       if (err instanceof ConfigError) {
         console.error(`Config error: ${err.message}`);
@@ -679,6 +705,19 @@ export async function runConfigSubcommand(args: string[], options: CliOptions): 
         return exitCodeFor('USAGE_ERROR');
       }
       apiKeyRefToSet = refVal;
+    }
+
+    let stdinKey: string | undefined;
+    if (flags['key-stdin']) {
+      const chunks: Buffer[] = [];
+      for await (const chunk of process.stdin) {
+        chunks.push(Buffer.from(chunk));
+      }
+      stdinKey = Buffer.concat(chunks).toString('utf8').replace(/[\r\n]+$/, '').trim();
+      if (!stdinKey) {
+        console.error('Error: Empty key provided via --key-stdin.');
+        return exitCodeFor('USAGE_ERROR');
+      }
     }
 
     if (isNonInteractive) {
@@ -709,16 +748,7 @@ export async function runConfigSubcommand(args: string[], options: CliOptions): 
         throw err;
       }
 
-      if (flags['key-stdin']) {
-        const chunks: Buffer[] = [];
-        for await (const chunk of process.stdin) {
-          chunks.push(Buffer.from(chunk));
-        }
-        const stdinKey = Buffer.concat(chunks).toString('utf8').replace(/[\r\n]+$/, '').trim();
-        if (!stdinKey) {
-          console.error('Error: Empty key provided via --key-stdin.');
-          return exitCodeFor('USAGE_ERROR');
-        }
+      if (stdinKey) {
         const stored = await storeProfileKey(profileName, stdinKey);
         apiKeyRefToSet = stored.ref;
       }
@@ -732,20 +762,6 @@ export async function runConfigSubcommand(args: string[], options: CliOptions): 
 
       console.log(`✔ Config initialized for profile "${profileName}"`);
       return 0;
-    }
-
-    if (flags['key-stdin']) {
-      const chunks: Buffer[] = [];
-      for await (const chunk of process.stdin) {
-        chunks.push(Buffer.from(chunk));
-      }
-      const stdinKey = Buffer.concat(chunks).toString('utf8').replace(/[\r\n]+$/, '').trim();
-      if (!stdinKey) {
-        console.error('Error: Empty key provided via --key-stdin.');
-        return exitCodeFor('USAGE_ERROR');
-      }
-      const stored = await storeProfileKey(profileName, stdinKey);
-      apiKeyRefToSet = stored.ref;
     }
 
     // Interactive Wizard
@@ -780,7 +796,8 @@ export async function runConfigSubcommand(args: string[], options: CliOptions): 
     const enteredModel = (await ask(`Model name [${defaultModel}]: `)) || defaultModel;
     const validModel = validateModel(enteredModel);
 
-    const chosenProfile = selectedPreset ? selectedPreset.id : 'default';
+    const chosenProfile = resolveInitProfileName(explicitProfile, selectedPreset?.id);
+    validateProfileName(chosenProfile);
 
     updateProfile(targetConfigPath, chosenProfile, {
       baseUrl: validUrl,
@@ -788,7 +805,10 @@ export async function runConfigSubcommand(args: string[], options: CliOptions): 
     });
     setActiveProfile(targetConfigPath, chosenProfile);
 
-    if (apiKeyRefToSet) {
+    if (stdinKey) {
+      const stored = await storeProfileKey(chosenProfile, stdinKey);
+      updateProfile(targetConfigPath, chosenProfile, { apiKeyRef: stored.ref });
+    } else if (apiKeyRefToSet) {
       updateProfile(targetConfigPath, chosenProfile, { apiKeyRef: apiKeyRefToSet });
     } else {
       const needsKey = !isLoopback(validUrl);

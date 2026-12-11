@@ -13,7 +13,7 @@ The bridge is local-first and binds to `127.0.0.1` and `::1` only. The controls 
 - Asset and screenshot writes must stay inside the server process working directory after symlink resolution, and never overwrite different bytes.
 - In-plugin prompts are accepted only from the socket that registered and still owns the file key. One prompt runs per file, and a disconnect aborts it.
 - The LLM key lives in the bridge environment or `config.json` (mode `0600`), never in the plugin bundle. The bridge calls the provider directly.
-- The in-plugin assistant cannot call `delete_nodes`, `undo`, `redo`, `list_files`, `commit_undo`, or `clear_changes`. `render_design` and nested `batch` operations are forced to `confirmDelete: false`.
+- The in-plugin assistant cannot call `delete_nodes`, `undo`, `redo`, `list_files`, `commit_undo`, `clear_changes`, `export_selection_assets`, `save_screenshots`, or `create_image`. `render_design` and nested `batch` operations are forced to `confirmDelete: false`.
 - Prompts and tool results used by the in-plugin assistant are sent to the configured LLM provider. This is separate from the MCP client path.
 - Assistant replies are rendered from DOM nodes, not HTML. Raw HTML in model output stays text, and links are limited to `http(s)` and `mailto`.
 

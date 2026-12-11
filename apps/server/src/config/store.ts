@@ -70,7 +70,12 @@ export function readConfigFile(filePath: string = configFilePath()): ConfigFile 
   return validateConfigFile(parsed);
 }
 
-export function writeConfigFile(filePath: string = configFilePath(), newConfig: ConfigFile): void {
+export interface WriteConfigOptions {
+  /** When true, newConfig.llm.profiles replaces the existing profiles instead of merging. */
+  replaceProfiles?: boolean;
+}
+
+export function writeConfigFile(filePath: string = configFilePath(), newConfig: ConfigFile, options?: WriteConfigOptions): void {
   const dir = dirname(filePath);
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   try {
@@ -97,6 +102,13 @@ export function writeConfigFile(filePath: string = configFilePath(), newConfig: 
     }
   }
 
+  const mergedProfiles = options?.replaceProfiles
+    ? (newConfig.llm?.profiles ?? {})
+    : {
+        ...existing?.llm?.profiles,
+        ...newConfig.llm?.profiles
+      };
+
   const mergedConfig: ConfigFile = {
     ...existing,
     ...newConfig,
@@ -104,10 +116,7 @@ export function writeConfigFile(filePath: string = configFilePath(), newConfig: 
     llm: {
       ...existing?.llm,
       ...newConfig.llm,
-      profiles: {
-        ...existing?.llm?.profiles,
-        ...newConfig.llm?.profiles
-      }
+      profiles: mergedProfiles
     }
   };
 
@@ -220,7 +229,7 @@ export function unsetProfile(
         active: newActive,
         profiles
       }
-    });
+    }, { replaceProfiles: true });
   } else {
     const profile = { ...profiles[validName] };
     for (const f of fields) {
