@@ -5,14 +5,9 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.4.0] - unreleased
 
-### Changed
-- The plugin window opens at 360×660 with a compact single-row header, bottom-docked composer, and Light/Dark/System theme support.
-
-## [0.4.0] - 2026-11-09
-
-> Note: Server package `@mubizzu/pholly-figma-mcp` is bumped to `0.4.0`. The companion Figma plugin `@pholly/figma-plugin` remains at `0.3.0` as the bridge wire protocol remains fully backward-compatible.
+> Note: The server package is `0.4.0` and the companion Figma plugin stays at `0.3.0` while the bridge wire protocol is unchanged. npm `latest` remains `0.3.0` until this release is tagged.
 
 ### Added
 - Configuration CLI for profile and secrets management: `config path`, `config show`, `config set`, `config use`, `config unset`, `config set-key`, `config unset-key`, `config migrate-key`, `config test`, `config models`, `config init`, and `doctor`.
@@ -23,20 +18,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Pre-flight diagnostics: `config test` against `GET /models` (optional `--completion`) and `doctor` checking permissions, JSON validity, network, secret refs, and disk/leader mismatches.
 - Secret redaction: API keys are masked as `…abcd` across all CLI commands, logs, and HTTP responses.
 - Provider presets for OpenAI, OpenRouter, DeepSeek, Groq, Together AI, Fireworks AI, Ollama, LM Studio, and vLLM.
-- `rename_style` renames a local paint, text, effect, or grid style by ID or unique name. `get_styles` accepts an optional `type` and name `query`, so large style libraries can be searched instead of truncated.
+- Style authoring: `create_style` and `update_style` create or patch local PAINT, TEXT, and EFFECT styles, including paint variables, font metrics, and effects. `rename_style` renames paint, text, effect, or grid styles by ID or unique name, and `get_styles` accepts an optional `type` and name `query`.
+- Structure and components: `create_svg` imports SVG markup as native layers, `boolean_operation` combines nodes with UNION, SUBTRACT, INTERSECT, or EXCLUDE, `manage_pages` lists, creates, switches, and renames pages, `get_components` lists local components, and `reset_instance_overrides` returns an instance to its main component.
+- Variable and style binding: `bind_variable` also unbinds, binds paint colors with `paintIndex`, and targets text ranges with `start`/`end`. `set_node_properties` accepts individual corner radii, constraints, alignment/sizing, and style links. `set_text_properties` accepts style links, text variable fields, ranges, and `unbindVariables`.
+- Search and inspection: `find_nodes` filters by name, `styleId`, `variableId`, or solid `color`. `get_selection`, `get_node`, and `get_design_context` accept `includeDetails` and `fields`. `extract_design_tokens` reports the `usedStyles` and `usedVariables` applied on the page.
+- `batch` accepts `{method, params}` operations and `continueOnError: true` for per-operation results.
+- A per-run change journal: `get_changes` accepts a snapshot (`sinceSeq`, `sinceCommits`) and returns `commitCount`, so the plugin result card can undo exactly the undo stops a run created.
 - Assistant replies render Markdown (headings, lists, tables, fenced code, links) from DOM nodes. Raw HTML stays text, and links are limited to `http(s)` and `mailto`.
 - In-plugin assistant: a prompt box in the Figma plugin streams an OpenAI-compatible, tool-calling agent loop through the local bridge and the existing plugin tools. Configure it with `PHOLLY_LLM_BASE_URL`, `PHOLLY_LLM_MODEL`, and `PHOLLY_LLM_API_KEY`, or `$XDG_CONFIG_HOME/pholly-figma-mcp/config.json`.
 - New `agent-info`, `prompt`, `prompt-cancel`, `prompt-reset`, and `agent` WebSocket frames. Prompts are accepted only from the socket that owns the registered file key.
-- The agent blocks destructive tools (`delete_nodes`, `undo`, `redo`, `list_files`, `commit_undo`, `clear_changes`, `export_selection_assets`, `save_screenshots`, `create_image`) and forces `confirmDelete: false` on `render_design` and nested `batch` operations.
 
 ### Changed
-- The plugin window opens at 480×820 with a chat transcript, tool activity, Stop, and New chat controls.
+- The plugin window opens at 360×660 with a compact single-row header, bottom-docked composer, and Light/Dark/System themes that follow Figma and the OS.
+- Motion: shared easing tokens, hover states gated behind `(hover: hover)` and `(pointer: fine)`, press feedback on every control, a reduced-motion mode that keeps opacity feedback, and entrances for the empty state, result card, tool-step accordion, selection chip, and copy confirmation.
 - Tool execution is shared between the MCP `tools/call` path and the in-plugin agent so validation, image inlining, RPC, and asset writes cannot drift.
 - The in-plugin assistant defaults to 24 tool rounds (configurable up to 40) and keeps the original task plus the newest user instruction when trimming history.
+- The UI version label is stamped from the server package version.
 
 ### Fixed
+- `config unset --profile` removes the profile from the file again, and the CLI re-reads the file before it reports success (CFG-001).
+- Removing the API key from the active profile disables the running assistant instead of continuing with the revoked key. Corrupt or unreadable files still keep the previous config (CFG-002).
+- `--config <path>` is honored by the default entry point, `serve`, and the config watcher (CFG-003).
+- Interactive `config init` saves under `--profile` when passed and stores the key under the same account (CFG-005).
+- The confirm-before-editing row no longer promises a gate that does not exist (UI-002).
+- A prompt no longer clears the session-wide change list (UI-003). Assistant text is capped at 250 KB with a truncation note, and streamed errors are appended instead of dropped (UI-004).
 - Long assistant runs no longer lose the user's original request when the 200k-character history cap is reached. Old tool output is omitted first, then complete turns are dropped, and tool calls never lose their matching tool results.
 - `get_changes` guidance now makes clear that the tool only reports edits from the current plugin window, not whether an earlier run made changes.
+
+### Security
+- `file:` secret references must resolve inside the Pholly secrets directory after `realpath` and be owner-only `0600` on Unix. Key removal is confined to the same directory (CFG-004).
+- The in-plugin assistant cannot call `delete_nodes`, `undo`, `redo`, `list_files`, `commit_undo`, `clear_changes`, `export_selection_assets`, `save_screenshots`, or `create_image`. `render_design` and nested `batch` operations are forced to `confirmDelete: false` (AGT-001).
 
 ## [0.3.0] - 2026-10-19
 
