@@ -13,11 +13,12 @@ const hmacPath = new URL('./src/bridge-hmac.js', import.meta.url);
 const codePath = new URL('./src/code.ts', import.meta.url);
 const manifestPath = new URL('./manifest.json', import.meta.url);
 const packagePath = new URL('./package.json', import.meta.url);
+const serverPackagePath = new URL('../server/package.json', import.meta.url);
 
 await mkdir(distDir, {recursive: true});
 
 async function loadHtml() {
-  const [html, css, markdown, app, fixtures, connect, hmacSourceRaw, pkg] = await Promise.all([
+  const [html, css, markdown, app, fixtures, connect, hmacSourceRaw, serverPkgRaw] = await Promise.all([
     readFile(uiPath, 'utf8'),
     readFile(cssPath, 'utf8'),
     readFile(markdownPath, 'utf8'),
@@ -25,7 +26,7 @@ async function loadHtml() {
     readFile(fixturesPath, 'utf8'),
     readFile(connectPath, 'utf8'),
     readFile(hmacPath, 'utf8'),
-    readFile(packagePath, 'utf8')
+    readFile(serverPackagePath, 'utf8').catch(() => readFile(packagePath, 'utf8'))
   ]);
   if (!html.includes('/*__UI_CSS__*/')) throw new Error('ui.html is missing the UI CSS marker');
   if (!html.includes('/*__UI_JS__*/')) throw new Error('ui.html is missing the UI JS marker');
@@ -36,7 +37,7 @@ async function loadHtml() {
     .replace('/*__UI_CSS__*/', css)
     .replace('/*__BRIDGE_HMAC__*/', hmacSource)
     .replace('/*__UI_JS__*/', script)
-    .replaceAll('__PHOLLY_VERSION__', JSON.parse(pkg).version);
+    .replaceAll('__PHOLLY_VERSION__', JSON.parse(serverPkgRaw).version);
 }
 
 function warnIfUnstamped(html) {

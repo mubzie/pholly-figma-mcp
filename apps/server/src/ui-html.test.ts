@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
+import vm from 'node:vm';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const pluginSrc = join(here, '..', '..', 'plugin', 'src');
@@ -62,8 +63,8 @@ test('the panel fills the plugin window with a fixed chat layout', () => {
   assert.match(html, /id="newChatButton"/);
 });
 
-test('the plugin opens at the redesigned 480x820 size and supports closing', () => {
-  assert.match(pluginCode, /figma\.showUI\(uiHtml, \{width: 480, height: 820\}\)/);
+test('the plugin opens at the compact 360x660 size and supports closing', () => {
+  assert.match(pluginCode, /figma\.showUI\(uiHtml, \{width: 360, height: 660, themeColors: true\}\)/);
   assert.match(pluginCode, /if \(msg\.type === 'close'\) \{ figma\.closePlugin\(\); return; \}/);
   assert.match(pluginCode, /Math\.max\(360, Math\.min\(1200, width\)\)/);
   assert.match(pluginCode, /Math\.max\(480, Math\.min\(1200, height\)\)/);
@@ -78,16 +79,21 @@ test('the build assembles the split UI sources in dependency order', () => {
 });
 
 test('settings is full screen and only exposes truthful controls', () => {
-  assert.match(css, /\.app\[data-screen="settings"\] \.topbar,\.app\[data-screen="settings"\] \.context-row\{display:none\}/);
+  assert.match(css, /\.app\[data-screen="settings"\] \.topbar\{display:none\}/);
   assert.match(html, /id="settingsView"/);
   assert.match(html, /id="settingsStatusPill"/);
   assert.match(html, /id="portInput"/);
   assert.match(html, /id="apiKeyInput"/);
   assert.match(html, /id="modelSelect"/);
   assert.match(html, /id="confirmSwitch"/);
+  assert.doesNotMatch(html, /Ask before changing styles or layers/);
+  assert.match(html, /Confirmation is not available from this bridge yet/);
+  assert.match(app, /confirmSwitch\.setAttribute\('aria-checked','false'\)/);
   assert.match(html, /id="selectSwitch"/);
   assert.match(html, /id="expandSwitch"/);
   assert.match(html, /id="themeLight"/);
+  assert.match(html, /id="themeDark"/);
+  assert.match(html, /id="themeSystem"/);
   assert.match(app, /function openSettings\(/);
 });
 
@@ -101,6 +107,16 @@ test('assistant output is rendered as safe markdown', () => {
   assert.match(app, /scheduleMarkdown\(run\)/);
   assert.doesNotMatch(ui, /innerHTML/);
   assert.doesNotMatch(ui, /insertAdjacentHTML/);
+});
+
+test('UI-004: assistant text is bounded and error message is always shown', () => {
+  const match = app.match(/MAX_ASSISTANT_TEXT_CHARS\s*=\s*(\d+)/);
+  assert.ok(match, 'UI script must define MAX_ASSISTANT_TEXT_CHARS');
+  const limit = Number(match[1]);
+  assert.ok(limit >= 100_000 && limit <= 1_000_000, 'Limit should be a few hundred KB');
+  assert.match(app, /Output truncated: assistant response limit reached/);
+  assert.match(app, /event\.text===TRUNCATION_NOTE/);
+  assert.match(app, /run\.text\+=`\\n\\n\*\*Error:\*\* \$\{run\.error\}`/);
 });
 
 test('prompts are gated by the bridge proof and assistant configuration', () => {
@@ -157,9 +173,13 @@ test('queued follow-ups survive reconnects and failed runs stay honest', () => {
 });
 
 test('real run changes drive undo, select, and the result card', () => {
-  assert.match(app, /callPlugin\('clear_changes',\{\},5000\)/);
-  assert.match(app, /callPlugin\('get_changes'\)/);
-  assert.match(app, /callPlugin\('undo'\)/);
+  assert.doesNotMatch(app, /callPlugin\('clear_changes'/);
+  assert.match(app, /callPlugin\('snapshot_changes',\{\},5000\)/);
+  assert.match(app, /callPlugin\('get_changes'/);
+  assert.match(app, /commitCount/);
+  assert.match(app, /for\s*\([^)]*commitCount[^)]*\)\s*\{[^}]*callPlugin\('undo'\)/);
+  assert.match(app, /changesResetFailed\?0/);
+  assert.match(app, /undo\.title='Change history is unreliable for this run'/);
   assert.match(app, /callPlugin\('set_selection',\{nodeIds:changes\.nodes\.map\(node=>node\.id\)\}\)/);
   assert.match(app, /renderResultCard\(runRef,changes\)/);
   assert.match(app, /step\.name==='rename_style'/);
@@ -182,4 +202,115 @@ test('fixtures stay behind the development-only query flag', () => {
   assert.match(connect, /fixtureMode/);
   assert.match(connect, /if\(!fixtureMode\)connect\(\)/);
   assert.match(fixtures, /if\(!fixtureMode\|\|!fixture\)return/);
+});
+
+test('REL-001: UI version and changelog window size match server package and code', () => {
+  const serverPkg = JSON.parse(readFileSync(join(here, '..', 'package.json'), 'utf8'));
+  const bundledHtml = readFileSync(join(here, '..', 'plugin', 'ui.html'), 'utf8');
+  const changelog = readFileSync(join(here, '..', '..', '..', 'CHANGELOG.md'), 'utf8');
+
+  // UI displays the server package version (0.4.0)
+  assert.match(bundledHtml, new RegExp(`Local design bridge · v${serverPkg.version}`));
+  assert.match(app, /const version='__PHOLLY_VERSION__'\.startsWith\('__'\)\?'0\.4\.0':'__PHOLLY_VERSION__'/);
+
+  // Changelog size matches the code size 360×660
+  assert.match(changelog, /plugin window opens at 360×660/);
+});
+
+test('TEST-002: markdown renderer safely escapes HTML, rejects javascript: links, and allows https: links', () => {
+  const code = readFileSync(join(pluginSrc, 'ui-markdown.js'), 'utf8');
+
+  class MockNode {
+    nodeType: number;
+    _text: string;
+    children: MockNode[];
+    style: Record<string, string>;
+    constructor(nodeType: number, text = '') {
+      this.nodeType = nodeType;
+      this._text = text;
+      this.children = [];
+      this.style = {};
+    }
+    get textContent(): string {
+      if (this.nodeType === 3) return this._text;
+      return this.children.map(c => c.textContent).join('');
+    }
+    set textContent(val: string) {
+      this._text = String(val);
+      this.children = [];
+    }
+    appendChild(child: MockNode) {
+      this.children.push(child);
+      return child;
+    }
+    replaceChildren(...children: MockNode[]) {
+      this.children = children;
+    }
+  }
+
+  class MockElement extends MockNode {
+    tagName: string;
+    attributes: Record<string, string>;
+    constructor(tag: string) {
+      super(1);
+      this.tagName = tag.toUpperCase();
+      this.attributes = {};
+    }
+    setAttribute(k: string, v: string) { this.attributes[k] = v; }
+    getAttribute(k: string) { return this.attributes[k]; }
+    set href(val: string) { this.attributes['href'] = val; }
+    get href(): string { return this.attributes['href']; }
+    set target(val: string) { this.attributes['target'] = val; }
+    get target(): string { return this.attributes['target']; }
+    set rel(val: string) { this.attributes['rel'] = val; }
+    get rel(): string { return this.attributes['rel']; }
+  }
+
+  const mockDoc = {
+    createElement(tag: string) { return new MockElement(tag); },
+    createTextNode(text: string) { return new MockNode(3, text); }
+  };
+
+  const context: Record<string, any> = {
+    document: mockDoc,
+    URL: globalThis.URL
+  };
+
+  const script = new vm.Script(code + '\n; globalThis.__renderMarkdown = renderMarkdown;\n; globalThis.__safeHref = safeHref;');
+  vm.createContext(context);
+  script.runInContext(context);
+
+  const payload = 'Here is a <script>alert(1)</script> and a [bad link](javascript:alert(1)) and a [good link](https://example.com/ok)';
+  const root = context.__renderMarkdown(payload);
+
+  function findElementsByTag(node: MockNode, tag: string): MockElement[] {
+    const results: MockElement[] = [];
+    if (node instanceof MockElement && node.tagName === tag.toUpperCase()) {
+      results.push(node);
+    }
+    for (const child of node.children) {
+      results.push(...findElementsByTag(child, tag));
+    }
+    return results;
+  }
+
+  // 1. Script tag is never created as a DOM element
+  const scriptTags = findElementsByTag(root, 'script');
+  assert.equal(scriptTags.length, 0, '<script> must never be rendered as a script element');
+
+  // 2. The script string is present as plain text content
+  assert.ok(root.textContent.includes('<script>alert(1)</script>'), 'script tag must remain plain text');
+
+  // 3. Anchors do not contain javascript: URLs
+  const anchors = findElementsByTag(root, 'a');
+  assert.equal(anchors.length, 1, 'Only safe links should become anchors');
+  assert.equal(anchors[0].href, 'https://example.com/ok');
+  assert.equal(anchors[0].target, '_blank');
+  assert.equal(anchors[0].rel, 'noreferrer noopener');
+
+  // 4. safeHref unit checks
+  assert.equal(context.__safeHref('javascript:alert(1)'), null);
+  assert.equal(context.__safeHref('https://example.com/ok'), 'https://example.com/ok');
+  assert.equal(context.__safeHref('mailto:user@example.com'), 'mailto:user@example.com');
+  assert.equal(context.__safeHref('data:text/html,<script>'), null);
 });

@@ -328,3 +328,25 @@ test('normalizes batch operation aliases and blocks dangerous aliases', () => {
   assert.match(String(blockedToolReason('batch', { operations: [{ tool: 'delete_nodes', arguments: { nodeIds: ['1'] } }] })), /disabled/);
 });
 
+test('normalizes union schema types toward string and adds low-budget hint when rounds are low', async () => {
+  const fnTools = toFunctionTools(tools);
+  const setText = fnTools.find(t => t.function.name === 'set_text_properties')!.function.parameters as any;
+  assert.equal(setText.properties.properties.properties.lineHeight.type, 'string');
+  assert.equal(setText.properties.properties.properties.color.type, 'string');
+
+  const bodies: any[] = [];
+  const responses = [
+    toolResponse('get_selection', {}),
+    toolResponse('get_styles', {}),
+    toolResponse('get_styles', {}),
+    toolResponse('get_styles', {}),
+    textResponse('Done')
+  ];
+  await runAgent(options({
+    config: { ...config, maxIterations: 8 },
+    fetchImpl: scriptedFetch(responses, bodies),
+    executeTool: async () => okResult
+  }));
+  const toolMessages = bodies[4].messages.filter((m: any) => m.role === 'tool');
+  assert.match(toolMessages[3].content, /Budget note: 4 round\(s\) remaining/);
+});

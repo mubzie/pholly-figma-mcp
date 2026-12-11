@@ -1,29 +1,25 @@
 const endpoint='ws://localhost:__PHOLLY_PORT__/ws';
 const token='__PHOLLY_TOKEN__';
-const version='__PHOLLY_VERSION__'.startsWith('__')?'0.3.0':'__PHOLLY_VERSION__';
+const version='__PHOLLY_VERSION__'.startsWith('__')?'0.4.0':'__PHOLLY_VERSION__';
 const port=(endpoint.match(/:(\d+)\/ws$/)||[])[1]||'1995';
 const fallbackKey=`figma-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 const busyText='This file is open in another plugin window · retrying';
 const fixtureMode=new URLSearchParams(location.search).has('fixture');
 
 const app=document.getElementById('app');
-const logo=document.getElementById('logo');
-const brandSubtitle=document.getElementById('brandSubtitle');
+const headerTitle=document.getElementById('headerTitle');
+const headerSub=document.getElementById('headerSub');
+const headerSep=document.getElementById('headerSep');
+const headerContext=document.getElementById('headerContext');
 const statusPill=document.getElementById('statusPill');
 const statusLabel=document.getElementById('statusLabel');
 const settingsButton=document.getElementById('settingsButton');
-const closeButton=document.getElementById('closeButton');
-const fileName=document.getElementById('fileName');
-const pageName=document.getElementById('pageName');
-const selectionValue=document.getElementById('selectionValue');
 const emptyView=document.getElementById('emptyView');
 const emptyMark=document.getElementById('emptyMark');
 const emptyComposerHost=document.getElementById('emptyComposerHost');
 const emptySuggestions=document.getElementById('emptySuggestions');
 const chatView=document.getElementById('chatView');
 const newChatButton=document.getElementById('newChatButton');
-const toolbarModelChip=document.getElementById('toolbarModelChip');
-const toolbarModelName=document.getElementById('toolbarModelName');
 const transcript=document.getElementById('transcript');
 const chatSuggestions=document.getElementById('chatSuggestions');
 const composerHint=document.getElementById('composerHint');
@@ -84,10 +80,10 @@ const copyTimers=new WeakMap();
 const pendingMethods=new Map();
 const directRequests=new Map();
 const EMPTY_SUGGESTIONS=[
-  'Rename a color style',
-  'Audit this page for unused styles',
-  'Turn selected fills into variables',
-  'Batch-rename layers in my selection'
+  {icon:'wand',label:'Rename a color style',prompt:'Rename a color style'},
+  {icon:'sparkle',label:'Audit this page for unused styles',prompt:'Audit this page for unused styles'},
+  {icon:'layers',label:'Turn selected fills into variables',prompt:'Turn selected fills into variables'},
+  {icon:'selection',label:'Batch-rename layers in my selection',prompt:'Batch-rename layers in my selection'}
 ];
 const FAILED_SUGGESTIONS=[
   'List all paint styles in this file',
@@ -98,6 +94,8 @@ const SUCCESS_SUGGESTIONS=[
   'Rename another color style'
 ];
 const preferences=loadPreferences();
+let themeOverride='';
+const themeQuery=typeof window!=='undefined'&&typeof window.matchMedia==='function'?window.matchMedia('(prefers-color-scheme: dark)'):null;
 
 function icon(name){
   const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
@@ -120,17 +118,38 @@ function element(tag,className,text){
   return node;
 }
 function loadPreferences(){
-  const defaults={confirm:true,selectChanged:true,expandSteps:false};
+  const defaults={confirm:false,selectChanged:true,expandSteps:false,theme:'system'};
   try{
     const raw=localStorage.getItem('pholly.ui.preferences.v1');
     if(!raw)return defaults;
     const parsed=JSON.parse(raw);
+    const theme=parsed?.theme==='light'||parsed?.theme==='dark'||parsed?.theme==='system'?parsed.theme:'system';
     return {
-      confirm:parsed?.confirm!==false,
+      confirm:false,
       selectChanged:parsed?.selectChanged!==false,
-      expandSteps:parsed?.expandSteps===true
+      expandSteps:parsed?.expandSteps===true,
+      theme
     };
   }catch{return defaults;}
+}
+function resolveTheme(){
+  const mode=themeOverride||preferences.theme;
+  if(mode==='light'||mode==='dark')return mode;
+  const root=document.documentElement;
+  if(root.classList.contains('figma-dark'))return 'dark';
+  if(root.classList.contains('figma-light'))return 'light';
+  return themeQuery?.matches?'dark':'light';
+}
+function applyTheme(){
+  const resolved=resolveTheme();
+  document.documentElement.dataset.theme=resolved;
+}
+function setThemePreference(next){
+  themeOverride='';
+  preferences.theme=next;
+  savePreferences();
+  applyTheme();
+  updateSettings();
 }
 function savePreferences(){
   try{localStorage.setItem('pholly.ui.preferences.v1',JSON.stringify(preferences));}catch{}
@@ -168,22 +187,40 @@ function setStatus(text,state){
   settingsStatusLabel.title=text;
   settingsStatusPill.dataset.state=state;
   updateSettingsStatus();
+  updateContext();
 }
 function updateSettingsStatus(){
   const settingsState=connectionState==='connected'?'connected':connectionState==='error'?'error':'warning';
   settingsStatusPill.dataset.state=settingsState;
 }
-function setChip(target,value){
-  const text=value||'—';
-  target.textContent=text;
-  target.title=value||'';
-  target.classList.toggle('is-empty',!value);
+function updateHeader(){
+  const firstPrompt=transcript.querySelector('.user-bubble')?.textContent?.trim()||'';
+  if(currentScreen==='chat'&&hasMessages())headerTitle.textContent=firstPrompt||'Assistant';
+  else headerTitle.textContent='New chat';
+  newChatButton.hidden=!(currentScreen==='chat'&&hasMessages());
 }
 function updateContext(){
   const live=connected();
-  setChip(fileName,live?info?.name:'');
-  setChip(pageName,live?info?.pageName:'');
-  setChip(selectionValue,live?`${selectionCount} node${selectionCount===1?'':'s'}`:'');
+  let ctx='';
+  let tip='';
+  if(live){
+    const file=info?.name||'';
+    const page=info?.pageName||'';
+    ctx=file&&page?`${file} · ${page}`:(file||page);
+    const parts=[];
+    if(file)parts.push(`File: ${file}`);
+    if(page)parts.push(`Page: ${page}`);
+    parts.push(`Selection: ${nodeCount(selectionCount)}`);
+    tip=parts.join(' · ');
+  }else if(connectionState==='error'&&!busy){
+    ctx=`Port ${port}`;
+    tip=`Disconnected from bridge on port ${port}`;
+  }
+  headerContext.textContent=ctx;
+  headerContext.hidden=!ctx;
+  headerSep.hidden=!ctx;
+  headerSub.title=tip||statusLabel.textContent||'';
+  updateHeader();
 }
 function displayCount(count){
   const safe=Math.max(0,Math.floor(Number(count)||0));
@@ -331,7 +368,7 @@ composer.append(composerAttachments,promptInput,composerTools);
 
 function autoResize(){
   promptInput.style.height='auto';
-  const next=Math.min(140,Math.max(46,promptInput.scrollHeight));
+  const next=Math.min(120,Math.max(42,promptInput.scrollHeight));
   promptInput.style.height=`${next}px`;
 }
 function renderSelectionAttachment(){
@@ -382,15 +419,21 @@ function attachSelection(){
   promptInput.focus();
   announce(`${nodeCount(selectionCount)} ${replacing?'updated':'attached'}`);
 }
-function renderSuggestions(container,items,handler){
+function renderSuggestions(container,items,handler,withTrailing=false){
   container.replaceChildren();
   for(const item of items){
     const label=typeof item==='string'?item:item.label;
     const prompt=typeof item==='string'?item:item.prompt;
+    const iconName=typeof item==='string'?'arrow-right':(item.icon||'arrow-right');
     const button=element('button','suggestion');
     button.type='button';
-    button.appendChild(icon('arrow-right'));
+    button.appendChild(icon(iconName));
     button.appendChild(element('span','suggestion-copy',label));
+    if(withTrailing){
+      const chevron=icon('chevron-right');
+      chevron.classList.add('suggestion-trailing');
+      button.appendChild(chevron);
+    }
     button.addEventListener('click',()=>handler(prompt));
     container.appendChild(button);
   }
@@ -429,13 +472,7 @@ function updateComposer(){
   modelName.textContent=agentModel||'No model';
   modelChip.title=agentModel?`Model: ${agentModel}`:'Model settings';
   modelChip.setAttribute('aria-label',agentModel?`Model: ${agentModel}. Open settings`:'Open model settings');
-  toolbarModelName.textContent=agentModel||'No model';
-  toolbarModelChip.disabled=!live;
-  toolbarModelChip.title=agentModel?`Model: ${agentModel}`:'Model settings';
-  toolbarModelChip.setAttribute('aria-label',agentModel?`Model: ${agentModel}. Open settings`:'Open model settings');
-  const showToolbarModel=currentScreen==='chat'&&!running&&hasMessages()&&live;
-  toolbarModelChip.hidden=!showToolbarModel;
-  modelChip.hidden=showToolbarModel;
+  modelChip.hidden=false;
   const showHint=currentScreen==='chat'&&(running||!live||!agentConfigured);
   composerHint.hidden=!showHint;
   composerHint.dataset.tone=live?'':'error';
@@ -459,7 +496,6 @@ function updateComposer(){
 function updateSettings(){
   portInput.value=port;
   bridgeVersion.textContent=`Local design bridge · v${version}`;
-  brandSubtitle.textContent=`Local design bridge · v${version}`;
   apiKeyInput.value='';
   apiKeyInput.placeholder='••••••••••••';
   apiKeyInput.disabled=true;
@@ -475,16 +511,16 @@ function updateSettings(){
   modelSelect.value=agentModel||'';
   modelSelect.disabled=true;
   modelSelect.title='The model is configured by the local bridge';
-  confirmSwitch.setAttribute('aria-checked',String(preferences.confirm));
+  confirmSwitch.setAttribute('aria-checked','false');
   confirmSwitch.disabled=true;
   confirmSwitch.title='Confirmation is not available from this bridge yet';
   selectSwitch.setAttribute('aria-checked',String(preferences.selectChanged));
   selectSwitch.disabled=false;
   expandSwitch.setAttribute('aria-checked',String(preferences.expandSteps));
   expandSwitch.disabled=false;
-  themeLight.setAttribute('aria-pressed','true');
-  themeDark.setAttribute('aria-pressed','false');
-  themeSystem.setAttribute('aria-pressed','false');
+  themeLight.setAttribute('aria-pressed',String(preferences.theme==='light'));
+  themeDark.setAttribute('aria-pressed',String(preferences.theme==='dark'));
+  themeSystem.setAttribute('aria-pressed',String(preferences.theme==='system'));
 }
 function sendPrompt(){
   if(!connected()||!agentConfigured)return;
@@ -518,10 +554,11 @@ async function transmitPrompt(id,text,selection,queued){
   if(!target||target.id!==id)return;
   target.pending=true;
   updateComposer();
-  try{await callPlugin('clear_changes',{},5000);}
-  catch{
+  try{
+    target.changeSnapshot=await callPlugin('snapshot_changes',{},5000);
+  }catch{
     target.changesResetFailed=true;
-    announce('Could not reset the change list; results may include earlier edits.');
+    announce('Could not snapshot the change list; results may include earlier edits.');
   }
   if(!run||run.id!==id||target.cancelled)return;
   if(!connected()){
@@ -624,7 +661,10 @@ function describeTool(name,args){
     case 'get_document':return 'Read the page';
     case 'get_metadata':return 'Read file details';
     case 'rename_style':return a.newName?`Renamed to “${String(a.newName)}”`:'Renamed a style';
+    case 'create_style':return a.name?`Created style “${String(a.name)}”`:'Created a style';
+    case 'update_style':return 'Updated a style';
     case 'set_text_content':return 'Updated text';
+    case 'set_text_properties':return 'Updated text styling';
     case 'set_node_properties':return 'Updated layer properties';
     case 'set_solid_fill':return 'Updated a fill';
     case 'set_gradient_fill':return 'Updated a gradient';
@@ -636,6 +676,11 @@ function describeTool(name,args){
     case 'create_frame':return 'Created a frame';
     case 'create_text':return 'Created text';
     case 'create_shape':return 'Created a shape';
+    case 'create_svg':return 'Created SVG layers';
+    case 'boolean_operation':return 'Combined shapes';
+    case 'get_components':return 'Listed local components';
+    case 'reset_instance_overrides':return 'Reset instance overrides';
+    case 'manage_pages':return a.action==='create'?'Created a page':a.action==='switch'?'Switched page':a.action==='rename'?'Renamed page':'Listed pages';
     case 'create_variable':return 'Created a variable';
     case 'bind_variable':return 'Bound a variable';
     case 'get_variable_defs':return 'Read variable definitions';
@@ -746,12 +791,30 @@ function applyExpandPreference(){
     card.open=preferences.expandSteps;
   }
 }
+const MAX_ASSISTANT_TEXT_CHARS=250000;
+const TRUNCATION_NOTE='\n\n[Output truncated: assistant response limit reached]';
+
 function handleAgentEvent(id,event){
   if(!serverVerified||!id||!run||run.id!==id)return;
   if(event.kind==='text-delta'){
-    run.text+=event.text;
-    scheduleMarkdown(run);
-    scrollTranscript();
+    if(event.text===TRUNCATION_NOTE){
+      if(!run.text.endsWith(TRUNCATION_NOTE)){
+        run.text+=TRUNCATION_NOTE;
+        scheduleMarkdown(run);
+        scrollTranscript();
+      }
+      return;
+    }
+    if(run.text.length<MAX_ASSISTANT_TEXT_CHARS){
+      const remaining=MAX_ASSISTANT_TEXT_CHARS-run.text.length;
+      if(event.text.length<=remaining){
+        run.text+=event.text;
+      }else{
+        run.text+=event.text.slice(0,remaining)+TRUNCATION_NOTE;
+      }
+      scheduleMarkdown(run);
+      scrollTranscript();
+    }
     return;
   }
   if(event.kind==='tool-start'){
@@ -774,7 +837,15 @@ function handleAgentEvent(id,event){
     return;
   }
   if(event.kind==='done'){
-    if(!run.text&&typeof event.text==='string')run.text=event.text;
+    if(!run.text&&typeof event.text==='string'){
+      if(event.text.length<=MAX_ASSISTANT_TEXT_CHARS){
+        run.text=event.text;
+      }else{
+        run.text=event.text.slice(0,MAX_ASSISTANT_TEXT_CHARS)+TRUNCATION_NOTE;
+      }
+    }else if(typeof event.text==='string'&&event.text.endsWith(TRUNCATION_NOTE)&&!run.text.endsWith(TRUNCATION_NOTE)){
+      run.text+=TRUNCATION_NOTE;
+    }
     finishRun('done');
     return;
   }
@@ -784,7 +855,12 @@ function handleAgentEvent(id,event){
   }
   if(event.kind==='error'){
     run.error=event.message||'The assistant failed.';
-    if(!run.text.trim())run.text=`**I wasn’t able to complete this one.**\n\n${run.error}`;
+    if(!run.text.trim()){
+      run.text=`**I wasn’t able to complete this one.**\n\n${run.error}`;
+    }else{
+      run.text+=`\n\n**Error:** ${run.error}`;
+    }
+    scheduleMarkdown(run);
     finishRun('failed');
   }
 }
@@ -953,11 +1029,14 @@ function renderResultCard(runRef,changes){
   if(runRef.changesResetFailed){
     card.appendChild(element('div','result-warning','Change history may include edits from an earlier run.'));
   }
+  const commitCount=runRef.changesResetFailed?0:(typeof changes?.commitCount==='number'?changes.commitCount:0);
   const actions=element('div','result-actions');
   const undo=element('button','secondary-button');
   undo.type='button';
   undo.appendChild(icon('retry'));
   undo.appendChild(document.createTextNode('Undo'));
+  undo.disabled=commitCount<=0;
+  if(runRef.changesResetFailed)undo.title='Change history is unreliable for this run';
   const select=element('button','secondary-button');
   select.type='button';
   select.appendChild(icon('selection'));
@@ -966,10 +1045,13 @@ function renderResultCard(runRef,changes){
   if(runRef.changesResetFailed)select.title='Change history is unreliable for this run';
   else if(!hasChanges)select.title='Style changes do not create a layer selection';
   undo.addEventListener('click',async()=>{
+    if(commitCount<=0)return;
     undo.disabled=true;
     select.disabled=true;
     try{
-      await callPlugin('undo');
+      for(let i=0;i<commitCount;i++){
+        await callPlugin('undo');
+      }
       undo.textContent='Undone';
       announce('Undo requested in Figma');
     }catch(error){
@@ -998,7 +1080,8 @@ function renderResultCard(runRef,changes){
 }
 async function loadChanges(runRef){
   try{
-    const changes=await callPlugin('get_changes');
+    const params=runRef.changeSnapshot?{sinceSeq:runRef.changeSnapshot.seq,sinceCommits:runRef.changeSnapshot.commitCount}:{};
+    const changes=await callPlugin('get_changes',params);
     if(!changes||typeof changes.total!=='number')return;
     if(runRef.epoch!==chatEpoch||!transcript.contains(runRef.block))return;
     renderResultCard(runRef,changes);
@@ -1018,20 +1101,17 @@ function selectChangedLayers(){
   }).catch(error=>announce(error instanceof Error?error.message:'Could not select the changed layers'));
 }
 
-logo.appendChild(icon('code'));
-emptyMark.appendChild(icon('code'));
+emptyMark.appendChild(icon('grid'));
 plugTile.appendChild(icon('plug'));
 setIcon(settingsButton,'sliders');
-setIcon(closeButton,'close');
 setIcon(settingsBack,'arrow-left');
 setIcon(settingsClose,'close');
-newChatButton.append(icon('plus'),document.createTextNode('New chat'));
+setIcon(newChatButton,'plus');
 tryAgainButton.append(icon('retry'),document.createTextNode('Try again'));
-renderSuggestions(emptySuggestions,EMPTY_SUGGESTIONS,fillPrompt);
+renderSuggestions(emptySuggestions,EMPTY_SUGGESTIONS,fillPrompt,true);
 renderSuggestions(chatSuggestions,[],fillPrompt);
 emptyComposerHost.appendChild(composer);
 disconnectedPort.textContent=port;
-brandSubtitle.textContent=`Local design bridge · v${version}`;
 bridgeVersion.textContent=`Local design bridge · v${version}`;
 portInput.value=port;
 promptInput.addEventListener('input',()=>{autoResize();updateComposer();});
@@ -1061,15 +1141,24 @@ stopButton.addEventListener('click',()=>{
 plusButton.addEventListener('click',startNewChat);
 useSelectionButton.addEventListener('click',attachSelection);
 modelChip.addEventListener('click',openSettings);
-toolbarModelChip.addEventListener('click',openSettings);
 newChatButton.addEventListener('click',startNewChat);
 settingsButton.addEventListener('click',openSettings);
-closeButton.addEventListener('click',closePlugin);
 settingsClose.addEventListener('click',closePlugin);
 settingsBack.addEventListener('click',closeSettings);
 openSettingsButton.addEventListener('click',openSettings);
 tryAgainButton.addEventListener('click',()=>{connect();showScreen(previousScreen==='chat'?'chat':'empty');});
 reconnectButton.addEventListener('click',connect);
+themeLight.addEventListener('click',()=>setThemePreference('light'));
+themeDark.addEventListener('click',()=>setThemePreference('dark'));
+themeSystem.addEventListener('click',()=>setThemePreference('system'));
+if(themeQuery){
+  const onThemeChange=()=>{if(!themeOverride&&preferences.theme==='system')applyTheme();};
+  if(typeof themeQuery.addEventListener==='function')themeQuery.addEventListener('change',onThemeChange);
+  else if(typeof themeQuery.addListener==='function')themeQuery.addListener(onThemeChange);
+}
+if(typeof MutationObserver==='function'){
+  new MutationObserver(()=>{if(!themeOverride&&preferences.theme==='system')applyTheme();}).observe(document.documentElement,{attributes:true,attributeFilter:['class']});
+}
 selectSwitch.addEventListener('click',()=>{
   preferences.selectChanged=selectSwitch.getAttribute('aria-checked')!=='true';
   selectSwitch.setAttribute('aria-checked',String(preferences.selectChanged));
@@ -1125,6 +1214,7 @@ window.addEventListener('message',event=>{
     }
   }
 });
+applyTheme();
 updateSettings();
 showScreen('empty');
 updateComposer();

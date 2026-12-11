@@ -71,22 +71,42 @@ for (const state of ['empty', 'selection', 'streaming', 'failed', 'success', 'se
   });
 }
 
-test('empty state fits a 360px window', async ({ page }) => {
-  await page.setViewportSize({ width: 360, height: 780 });
+test('empty state fits a 360x660 window without overflow', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 660 });
   const errors = await loadFixture(page, { ...base, screen: 'empty' });
   await expect(page.locator('.empty-heading')).toBeVisible();
   const overflow = await page.evaluate(() => {
     const root = document.documentElement;
     const app = document.querySelector('.app') as HTMLElement;
-    return { document: root.scrollWidth - root.clientWidth, app: app.scrollWidth - app.clientWidth };
+    return {
+      documentX: root.scrollWidth - root.clientWidth,
+      appX: app.scrollWidth - app.clientWidth,
+      appY: app.scrollHeight - app.clientHeight
+    };
   });
-  expect(overflow.document).toBeLessThanOrEqual(0);
-  expect(overflow.app).toBeLessThanOrEqual(0);
+  expect(overflow.documentX).toBeLessThanOrEqual(0);
+  expect(overflow.appX).toBeLessThanOrEqual(0);
+  expect(overflow.appY).toBeLessThanOrEqual(0);
+  expect(errors).toEqual([]);
+});
+
+test('theme toggle switches between light, dark, and system', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 660 });
+  const errors = await loadFixture(page, { ...base, screen: 'empty' });
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await page.locator('#settingsButton').click();
+  await page.locator('#themeDark').click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await expect(page.locator('#themeDark')).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('#themeLight').click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await page.locator('#themeSystem').click();
+  await expect(page.locator('#themeSystem')).toHaveAttribute('aria-pressed', 'true');
   expect(errors).toEqual([]);
 });
 
 test('selection attachment warns when the canvas selection changes', async ({ page }) => {
-  await page.setViewportSize({ width: 360, height: 780 });
+  await page.setViewportSize({ width: 360, height: 660 });
   const errors = await loadFixture(page, selectionFixture);
   await expect(page.locator('.use-selection')).toContainText('Use selection · 3');
   const tools = await page.locator('.composer-tools').evaluate(element => ({ scroll: element.scrollWidth, client: element.clientWidth }));
@@ -197,4 +217,30 @@ test('failed runs surface partial changes without trusting a failed reset', asyn
   await expect(second).toContainText('2 layers changed');
   await expect(second).toContainText('Change history may include edits from an earlier run.');
   await expect(second.getByRole('button', { name: 'Select in Figma' })).toBeDisabled();
+});
+
+test('markdown renderer safely escapes script tags and dangerous links', async ({ page }) => {
+  const markdownFixture = {
+    ...base,
+    screen: 'success',
+    prompt: 'markdown safety check',
+    response: 'Here is `<script>alert(1)</script>` and [bad link](javascript:alert(1)) and [good link](https://example.com/safe).',
+    steps: []
+  };
+  const errors = await loadFixture(page, markdownFixture);
+
+  // 1. Script tag is rendered as text and no <script> element exists in the assistant response
+  await expect(page.locator('.response-body script')).toHaveCount(0);
+  await expect(page.locator('.response-body')).toContainText('<script>alert(1)</script>');
+
+  // 2. javascript: href is NOT created
+  await expect(page.locator('.response-body a[href^="javascript:"]')).toHaveCount(0);
+
+  // 3. https:// link IS created with safe attributes
+  const safeLink = page.locator('.response-body a[href="https://example.com/safe"]');
+  await expect(safeLink).toBeVisible();
+  await expect(safeLink).toHaveAttribute('target', '_blank');
+  await expect(safeLink).toHaveAttribute('rel', 'noreferrer noopener');
+
+  expect(errors).toEqual([]);
 });

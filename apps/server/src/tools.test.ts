@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { tools } from './tools.js';
+import { validateToolArguments, type JsonSchema } from './validate.js';
 
 const byName = (name: string) => tools.find(t => t.name === name);
 const required = (name: string) => (byName(name)?.inputSchema as {required?: string[]}).required ?? [];
@@ -57,4 +58,52 @@ test('save_screenshots requires nodeIds and bounds its scale', () => {
   const scale = (byName('save_screenshots')!.inputSchema as {properties: Record<string, {minimum?: number; maximum?: number}>}).properties.scale;
   assert.equal(scale.minimum, 0.1);
   assert.equal(scale.maximum, 4);
+});
+
+test('bind_variable and batch schemas expose unbinding, paintIndex, and {method, params}', () => {
+  const bind = byName('bind_variable')!.inputSchema as {properties: Record<string, {type?: string | string[]}>};
+  assert.deepEqual(required('bind_variable').sort(), ['field', 'nodeId']);
+  assert.equal(bind.properties.unbind?.type, 'boolean');
+  assert.equal(bind.properties.paintIndex?.type, 'number');
+
+  const batch = byName('batch')!.inputSchema as {properties: {continueOnError?: {type?: string}; operations: {items: {properties: Record<string, {type?: string}>; required?: string[]}}}};
+  assert.equal(batch.properties.continueOnError?.type, 'boolean');
+  assert.equal(batch.properties.operations.items.properties.method?.type, 'string');
+  assert.equal(batch.properties.operations.items.properties.params?.type, 'object');
+  assert.deepEqual(batch.properties.operations.items.required, ['method']);
+});
+
+test('new parity tools and expanded schemas are registered', () => {
+  for (const name of ['create_style', 'update_style', 'create_svg', 'boolean_operation', 'get_components', 'reset_instance_overrides', 'manage_pages']) {
+    assert.ok(byName(name), `${name} is defined`);
+  }
+  assert.deepEqual(required('create_style').sort(), ['name', 'type']);
+  assert.deepEqual(required('create_svg'), ['svg']);
+  assert.deepEqual(required('boolean_operation').sort(), ['nodeIds', 'operation']);
+  assert.deepEqual(required('reset_instance_overrides'), ['nodeId']);
+  assert.deepEqual(required('manage_pages'), ['action']);
+
+  const setText = byName('set_text_properties')!.inputSchema as {properties: {properties: {properties: Record<string, unknown>}}};
+  for (const prop of ['textStyleId', 'fillStyleId', 'fontFamily', 'fontWeight', 'lineHeight', 'letterSpacing', 'unbindVariables', 'start', 'end']) {
+    assert.ok(prop in setText.properties.properties.properties, `set_text_properties documents ${prop}`);
+  }
+});
+
+test('set_text_properties and set_node_properties accept flexible color objects and casing', () => {
+  const setTextSchema = byName('set_text_properties')!.inputSchema as JsonSchema;
+  assert.equal(
+    validateToolArguments(setTextSchema, {
+      nodeId: '1:2',
+      properties: { color: { r: 0.1, g: 0.2, b: 0.3 }, textAlignHorizontal: 'center', fontWeight: 'SemiBold' }
+    }),
+    null
+  );
+  const setNodeSchema = byName('set_node_properties')!.inputSchema as JsonSchema;
+  assert.equal(
+    validateToolArguments(setNodeSchema, {
+      nodeId: '1:2',
+      properties: { fillStyleId: 'S:123', layoutAlign: 'stretch', minWidth: null }
+    }),
+    null
+  );
 });

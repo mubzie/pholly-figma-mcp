@@ -1,5 +1,7 @@
 function applyFixture(fixture){
   if(!fixtureMode||!fixture)return;
+  themeOverride=fixture.theme==='dark'||fixture.theme==='light'?fixture.theme:'';
+  applyTheme();
   clearTimeout(retryTimer);
   stopRegistration();
   if(ws){try{ws.close();}catch{}ws=undefined;}

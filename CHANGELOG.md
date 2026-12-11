@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- The plugin window opens at 360×660 with a compact single-row header, bottom-docked composer, and Light/Dark/System theme support.
+
 ## [0.4.0] - 2026-11-09
 
 > Note: Server package `@mubizzu/pholly-figma-mcp` is bumped to `0.4.0`. The companion Figma plugin `@pholly/figma-plugin` remains at `0.3.0` as the bridge wire protocol remains fully backward-compatible.
@@ -27,7 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The agent blocks destructive tools (`delete_nodes`, `undo`, `redo`, `list_files`, `commit_undo`, `clear_changes`, `export_selection_assets`, `save_screenshots`, `create_image`) and forces `confirmDelete: false` on `render_design` and nested `batch` operations.
 
 ### Changed
-- The plugin window opens at 420×620 with a chat transcript, tool activity, Stop, and New chat controls.
+- The plugin window opens at 480×820 with a chat transcript, tool activity, Stop, and New chat controls.
 - Tool execution is shared between the MCP `tools/call` path and the in-plugin agent so validation, image inlining, RPC, and asset writes cannot drift.
 - The in-plugin assistant defaults to 24 tool rounds (configurable up to 40) and keeps the original task plus the newest user instruction when trimming history.
 
