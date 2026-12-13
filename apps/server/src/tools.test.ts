@@ -107,3 +107,19 @@ test('set_text_properties and set_node_properties accept flexible color objects 
     null
   );
 });
+
+test('get_library_variables is registered with filter options and bounds', () => {
+  const def = byName('get_library_variables');
+  assert.ok(def, 'get_library_variables is defined');
+  const schema = def.inputSchema as JsonSchema;
+  const props = schema.properties as Record<string, { type?: string; enum?: string[]; minimum?: number; maximum?: number }>;
+  assert.deepEqual(required('get_library_variables'), []);
+  assert.equal(props.collection?.type, 'string');
+  assert.equal(props.query?.type, 'string');
+  assert.deepEqual(props.resolvedType?.enum, ['BOOLEAN', 'COLOR', 'FLOAT', 'STRING']);
+  assert.equal(props.limit?.minimum, 1);
+  assert.equal(props.limit?.maximum, 500);
+  assert.equal(validateToolArguments(schema, { collection: 'Yellow', query: '500', resolvedType: 'COLOR', limit: 50 }), null);
+  assert.match(validateToolArguments(schema, { resolvedType: 'VECTOR' }) ?? '', /must be one of/);
+  assert.match(validateToolArguments(schema, { limit: 0 }) ?? '', /at least 1/);
+});

@@ -1,6 +1,6 @@
 import uiHtml from 'virtual:ui-html';
 import { normalizeColor, clamp01 } from '../../server/src/color';
-import { assertConfirm, clampDepth, ChangeJournal, isPaintVariableField, isTextVariableField, matchesQuery, normalizeBatchOperation, normalizeLetterSpacing, normalizeLineHeight, normalizePadding, normalizeTextRange, paintTarget, pickFields, resolveFontStyleFromAvailable, selectStyle, shouldCommit, STYLE_ID_FIELDS, TEXT_VARIABLE_FIELDS, textCharacters } from './policy';
+import { assertConfirm, clampDepth, ChangeJournal, filterLibraryCollections, filterLibraryVariables, isPaintVariableField, isTextVariableField, matchesQuery, normalizeBatchOperation, normalizeLetterSpacing, normalizeLineHeight, normalizePadding, normalizeTextRange, normalizeVariableResolvedType, paintTarget, pickFields, resolveFontStyleFromAvailable, selectStyle, shouldCommit, STYLE_ID_FIELDS, TEXT_VARIABLE_FIELDS, textCharacters, type LibraryVariableEntry } from './policy';
 
 figma.showUI(uiHtml, {width: 360, height: 660, themeColors: true});
 const maxSelectionIds = 200;
@@ -80,6 +80,7 @@ async function dispatch(method:string, p:any):Promise<any> {
     case 'create_style': return createLocalStyle(p);
     case 'update_style': return updateLocalStyle(p);
     case 'get_variable_defs': { const collections=await figma.variables.getLocalVariableCollectionsAsync();return Promise.all(collections.map(async c=>({id:c.id,name:c.name,modes:c.modes,variables:(await Promise.all(c.variableIds.map(id=>figma.variables.getVariableByIdAsync(id)))).filter(Boolean).map(variableSummary)}))); }
+    case 'get_library_variables': return listLibraryVariables(p);
     case 'create_variable_collection': { if(typeof p.name!=='string'||!p.name.trim())throw new Error('name must be a non-empty string'); const c=figma.variables.createVariableCollection(p.name); return variableCollectionSummary(c); }
     case 'create_variable': { if(!['BOOLEAN','COLOR','FLOAT','STRING'].includes(p.resolvedType))throw new Error('resolvedType must be BOOLEAN, COLOR, FLOAT, or STRING'); const c=await figma.variables.getVariableCollectionByIdAsync(p.collectionId); if(!c)throw new Error('Variable collection not found'); const v=figma.variables.createVariable(p.name,c,p.resolvedType); for(const [mode,value] of Object.entries(p.valuesByMode??{}))v.setValueForMode(mode,normalizeVariableValue(p.resolvedType,value)); return variableSummary(v); }
     case 'set_variable_values': { const v=await figma.variables.getVariableByIdAsync(p.variableId);if(!v)throw new Error('Variable not found');for(const [mode,value] of Object.entries(p.valuesByMode??{}))v.setValueForMode(mode,normalizeVariableValue(v.resolvedType,value));return variableSummary(v); }
@@ -224,7 +225,7 @@ const STYLE_ASYNC_SETTERS: Record<(typeof STYLE_ID_FIELDS)[number], string> = {
   gridStyleId: 'setGridStyleIdAsync',
   textStyleId: 'setTextStyleIdAsync'
 };
-async function resolveVariableByIdOrKey(id:string):Promise<Variable>{let v=await figma.variables.getVariableByIdAsync(id);if(!v){try{v=await figma.variables.importVariableByKeyAsync(id);}catch{}}if(!v)throw new Error(`Variable not found: ${id}`);return v;}
+async function resolveVariableByIdOrKey(id:string):Promise<Variable>{let v:Variable|null=null;try{v=await figma.variables.getVariableByIdAsync(id);}catch{}if(!v){try{v=await figma.variables.importVariableByKeyAsync(id);}catch{}}if(!v)throw new Error(`Variable not found: ${id}. Pass a variable ID or library key from get_variable_defs (local) or get_library_variables (enabled team libraries).`);return v;}
 async function resolveFontName(family:string,styleOrWeight:unknown):Promise<FontName>{
   if(typeof styleOrWeight==='string'&&styleOrWeight.trim()){
     const exact:FontName={family:family.trim(),style:styleOrWeight.trim()};
@@ -728,6 +729,49 @@ function validateTree(tree:any){const errors:string[]=[];const keys=new Set<stri
 function countTree(n:any):number{return n&&typeof n==='object'?1+(Array.isArray(n.children)?n.children.reduce((sum:number,c:any)=>sum+countTree(c),0):0):0;}
 function variableSummary(v:any){return {id:v.id,name:v.name,description:v.description,resolvedType:v.resolvedType,variableCollectionId:v.variableCollectionId,valuesByMode:v.valuesByMode,scopes:v.scopes};}
 function variableCollectionSummary(c:any){return {id:c.id,name:c.name,modes:c.modes,defaultModeId:c.defaultModeId,variableIds:c.variableIds};}
+async function listLibraryVariables(p:any){
+  if(!figma.teamLibrary||typeof figma.teamLibrary.getAvailableLibraryVariableCollectionsAsync!=='function'){
+    throw new Error('Team library API is unavailable. Ensure manifest.json includes "teamlibrary" permission and re-import the plugin.');
+  }
+  // Validate query/resolvedType/collection inputs before talking to the team library API.
+  const resolvedType=normalizeVariableResolvedType(p.resolvedType);
+  filterLibraryVariables([],{query:p.query,resolvedType,limit:p.limit});
+  const allCollections=await figma.teamLibrary.getAvailableLibraryVariableCollectionsAsync();
+  const matchedCollections=filterLibraryCollections(allCollections,p.collection);
+  const entries:LibraryVariableEntry[]=[];
+  const errors:Array<{collection:string;libraryName:string;key:string;error:string}>=[];
+  for(const collection of matchedCollections){
+    try{
+      const vars=await figma.teamLibrary.getVariablesInLibraryCollectionAsync(collection.key);
+      for(const v of vars){
+        entries.push({
+          collection:collection.name,
+          libraryName:collection.libraryName,
+          name:v.name,
+          key:v.key,
+          resolvedType:v.resolvedType
+        });
+      }
+    }catch(error){
+      errors.push({
+        collection:collection.name,
+        libraryName:collection.libraryName,
+        key:collection.key,
+        error:error instanceof Error?error.message:String(error)
+      });
+    }
+  }
+  if(matchedCollections.length>0&&errors.length===matchedCollections.length){
+    throw new Error(`Failed to read team library variables: ${errors[0].error}`);
+  }
+  const filtered=filterLibraryVariables(entries,{query:p.query,resolvedType,limit:p.limit});
+  return {
+    collections:allCollections.map(c=>({name:c.name,libraryName:c.libraryName,key:c.key})),
+    ...filtered,
+    ...(errors.length?{errors}:{}),
+    ...(allCollections.length===0?{note:'No enabled team library variable collections were found in this file. Enable a library in Figma or use get_variable_defs for local variables.'}:{})
+  };
+}
 function toBase64(bytes:Uint8Array){let binary='';for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,i+0x8000));return btoa(binary);}
 function jsonSafe(value:any):any{if(typeof value==='symbol')return 'MIXED';if(Array.isArray(value))return value.map(jsonSafe);if(value&&typeof value==='object'){const out:any={};for(const key of Object.keys(value)){const next=jsonSafe(value[key]);if(next!==undefined)out[key]=next;}return out;}return value;}
 function nonEmptyStyle(value:any){return typeof value==='string'&&value?value:undefined;}

@@ -431,3 +431,69 @@ export function pickFields(node: unknown, fields: unknown): unknown {
   }
   return out;
 }
+
+export const VARIABLE_RESOLVED_TYPES = ['BOOLEAN', 'COLOR', 'FLOAT', 'STRING'] as const;
+export type VariableResolvedType = (typeof VARIABLE_RESOLVED_TYPES)[number];
+
+export interface LibraryVariableCollectionSummary {
+  name: string;
+  libraryName: string;
+  key: string;
+}
+
+export interface LibraryVariableEntry {
+  collection: string;
+  libraryName: string;
+  name: string;
+  key: string;
+  resolvedType: string;
+}
+
+export function normalizeVariableResolvedType(value: unknown): VariableResolvedType | undefined {
+  if (value === undefined || value === null || value === '') return undefined;
+  if (typeof value !== 'string') throw new Error('resolvedType must be BOOLEAN, COLOR, FLOAT, or STRING');
+  const upper = value.trim().toUpperCase();
+  if (!(VARIABLE_RESOLVED_TYPES as readonly string[]).includes(upper)) {
+    throw new Error('resolvedType must be BOOLEAN, COLOR, FLOAT, or STRING');
+  }
+  return upper as VariableResolvedType;
+}
+
+export function clampLibraryVariableLimit(value: unknown, fallback = 100): number {
+  const parsed = typeof value === 'number' && Number.isFinite(value) ? Math.floor(value) : fallback;
+  return Math.max(1, Math.min(500, parsed));
+}
+
+export function filterLibraryCollections<T extends LibraryVariableCollectionSummary>(
+  collections: readonly T[],
+  collectionQuery: unknown
+): T[] {
+  const query = typeof collectionQuery === 'string' ? collectionQuery.trim() : '';
+  if (!query) return [...collections];
+  compileSearch(query);
+  return collections.filter(c => matchesQuery(c.name, query) || matchesQuery(c.libraryName, query));
+}
+
+export function filterLibraryVariables<T extends LibraryVariableEntry>(
+  entries: readonly T[],
+  options: { query?: unknown; resolvedType?: unknown; limit?: unknown } = {}
+): { total: number; returned: number; truncated: boolean; variables: T[] } {
+  const resolvedType = normalizeVariableResolvedType(options.resolvedType);
+  const query = typeof options.query === 'string' ? options.query.trim() : '';
+  if (query) compileSearch(query);
+  const limit = clampLibraryVariableLimit(options.limit);
+  const filtered = entries.filter(entry => {
+    if (resolvedType && entry.resolvedType !== resolvedType) return false;
+    if (query && !matchesQuery(entry.name, query) && !matchesQuery(`${entry.collection}/${entry.name}`, query)) {
+      return false;
+    }
+    return true;
+  });
+  const variables = filtered.slice(0, limit);
+  return {
+    total: filtered.length,
+    returned: variables.length,
+    truncated: filtered.length > variables.length,
+    variables
+  };
+}

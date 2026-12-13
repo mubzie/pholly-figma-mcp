@@ -7,6 +7,9 @@
   "editorType": [
     "figma"
   ],
+  "permissions": [
+    "teamlibrary"
+  ],
   "enablePrivatePluginApi": true,
   "networkAccess": {
     "allowedDomains": [

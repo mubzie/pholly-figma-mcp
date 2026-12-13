@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { assertConfirm, clampDepth, ChangeJournal, createCommitTracker, isMutating, isPaintVariableField, isTextVariableField, matchesQuery, normalizeBatchOperation, normalizeLetterSpacing, normalizeLineHeight, normalizePadding, normalizeTextRange, paintTarget, pickFields, resolveFontStyleFromAvailable, selectStyle, shouldCommit, textCharacters } from './policy.ts';
+import { assertConfirm, clampDepth, clampLibraryVariableLimit, ChangeJournal, createCommitTracker, filterLibraryCollections, filterLibraryVariables, isMutating, isPaintVariableField, isTextVariableField, matchesQuery, normalizeBatchOperation, normalizeLetterSpacing, normalizeLineHeight, normalizePadding, normalizeTextRange, normalizeVariableResolvedType, paintTarget, pickFields, resolveFontStyleFromAvailable, selectStyle, shouldCommit, textCharacters } from './policy.ts';
 
 test('mutating methods commit once, and render can opt out', () => {
   assert.equal(isMutating('delete_nodes'), true);
@@ -241,4 +241,46 @@ test('normalizeTextRange, normalizePadding, pickFields, and manage_pages commit 
   assert.equal(shouldCommit('manage_pages', { action: 'rename' }), true);
   assert.equal(isMutating('create_style'), true);
   assert.equal(isMutating('create_svg'), true);
+  assert.equal(isMutating('get_library_variables'), false);
+  assert.equal(shouldCommit('get_library_variables', {}), false);
+});
+
+test('library variable filtering normalizes types, matches collection/name, and bounds limits', () => {
+  assert.equal(normalizeVariableResolvedType(undefined), undefined);
+  assert.equal(normalizeVariableResolvedType('color'), 'COLOR');
+  assert.equal(normalizeVariableResolvedType('FLOAT'), 'FLOAT');
+  assert.throws(() => normalizeVariableResolvedType('IMAGE'), /BOOLEAN, COLOR, FLOAT, or STRING/);
+
+  assert.equal(clampLibraryVariableLimit(undefined), 100);
+  assert.equal(clampLibraryVariableLimit(0), 1);
+  assert.equal(clampLibraryVariableLimit(999), 500);
+  assert.equal(clampLibraryVariableLimit(25.9), 25);
+
+  const collections = [
+    { name: 'Primitives', libraryName: 'Design System', key: 'c1' },
+    { name: 'Yellow', libraryName: 'Brand Colors', key: 'c2' }
+  ];
+  assert.deepEqual(filterLibraryCollections(collections, 'brand').map(c => c.key), ['c2']);
+  assert.deepEqual(filterLibraryCollections(collections, '/^prim/').map(c => c.key), ['c1']);
+  assert.throws(() => filterLibraryCollections([], '/[/'), /valid regular expression/);
+
+  const entries = [
+    { collection: 'Yellow', libraryName: 'Brand Colors', name: 'Color/Yellow/500', key: 'k1', resolvedType: 'COLOR' },
+    { collection: 'Yellow', libraryName: 'Brand Colors', name: 'Color/Yellow/800', key: 'k2', resolvedType: 'COLOR' },
+    { collection: 'Primitives', libraryName: 'Design System', name: 'Spacing/4', key: 'k3', resolvedType: 'FLOAT' },
+    { collection: 'Yellow', libraryName: 'Brand Colors', name: '900', key: 'k4', resolvedType: 'COLOR' }
+  ];
+  assert.deepEqual(
+    filterLibraryVariables(entries, { query: 'Color/Yellow/500', resolvedType: 'color' }),
+    { total: 1, returned: 1, truncated: false, variables: [entries[0]] }
+  );
+  assert.deepEqual(
+    filterLibraryVariables(entries, { query: 'Yellow/900' }).variables.map(v => v.key),
+    ['k4']
+  );
+  assert.deepEqual(
+    filterLibraryVariables(entries, { resolvedType: 'COLOR', limit: 2 }),
+    { total: 3, returned: 2, truncated: true, variables: [entries[0], entries[1]] }
+  );
+  assert.throws(() => filterLibraryVariables([], { query: '/(a+)+/' }), /expensive/);
 });
