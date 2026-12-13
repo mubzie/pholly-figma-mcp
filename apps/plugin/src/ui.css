@@ -229,8 +229,6 @@ svg.icon-sprite{position:absolute;width:0;height:0;overflow:hidden}
 .suggestion .icon{width:14px;height:14px;color:var(--secondary)}
 .suggestion-copy{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .suggestion-trailing{width:13px!important;height:13px!important;opacity:.65}
-.chat-suggestions{gap:4px;margin:0 0 8px;padding:8px 0 0;border-top:1px solid var(--divider)}
-.chat-suggestions .suggestion{min-height:32px;padding:6px 10px;border-radius:8px;font-size:12px;font-weight:400;color:var(--body)}
 #emptySuggestions .suggestion{
   transition:
     opacity 200ms var(--ease-out),
@@ -498,7 +496,6 @@ svg.icon-sprite{position:absolute;width:0;height:0;overflow:hidden}
 @media (hover: hover) and (pointer: fine){
   .icon-button:hover{background:var(--chip);color:var(--ink)}
   .suggestion:hover{background:var(--surface-hover);border-color:var(--input)}
-  .chat-suggestions .suggestion:hover{color:var(--ink)}
   .selection-attachment-remove:hover{background:var(--tint-strong)}
   .selection-attachment.is-stale .selection-attachment-remove:hover,.selection-attachment-refresh:hover{background:rgba(217,119,6,.16)}
   .composer-icon:hover{background:var(--chip);color:var(--ink)}

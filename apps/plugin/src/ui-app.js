@@ -21,7 +21,6 @@ const emptySuggestions=document.getElementById('emptySuggestions');
 const chatView=document.getElementById('chatView');
 const newChatButton=document.getElementById('newChatButton');
 const transcript=document.getElementById('transcript');
-const chatSuggestions=document.getElementById('chatSuggestions');
 const composerHint=document.getElementById('composerHint');
 const chatComposerHost=document.getElementById('chatComposerHost');
 const settingsView=document.getElementById('settingsView');
@@ -84,14 +83,6 @@ const EMPTY_SUGGESTIONS=[
   {icon:'sparkle',label:'Audit this page for unused styles',prompt:'Audit this page for unused styles'},
   {icon:'layers',label:'Turn selected fills into variables',prompt:'Turn selected fills into variables'},
   {icon:'selection',label:'Batch-rename layers in my selection',prompt:'Batch-rename layers in my selection'}
-];
-const FAILED_SUGGESTIONS=[
-  'List all paint styles in this file',
-  'Create a new style named “New Color Style”'
-];
-const SUCCESS_SUGGESTIONS=[
-  'Rename the matching text layers too',
-  'Rename another color style'
 ];
 const preferences=loadPreferences();
 let themeOverride='';
@@ -270,15 +261,12 @@ function showScreen(name){
   for(const [key,node] of Object.entries(views))node.hidden=key!==name;
   if(name==='empty'){
     emptyComposerHost.appendChild(composer);
-    chatSuggestions.hidden=true;
   }
   if(name==='chat'){
     chatComposerHost.appendChild(composer);
-    if(chatSuggestions.children.length&&!run)chatSuggestions.hidden=false;
   }
   if(name==='disconnected'){
     disconnectedComposerHost.appendChild(composer);
-    chatSuggestions.hidden=true;
   }
   updateEmptyState();
   updateComposer();
@@ -310,8 +298,6 @@ function startNewChat(){
     finishRun('stopped');
   }
   transcript.replaceChildren();
-  chatSuggestions.replaceChildren();
-  chatSuggestions.hidden=true;
   promptInput.value='';
   attachedSelection=null;
   renderSelectionAttachment();
@@ -442,11 +428,6 @@ function fillPrompt(text){
   promptInput.value=text;
   autoResize();
   promptInput.focus();
-}
-function applyChatSuggestions(status){
-  const items=status==='failed'?FAILED_SUGGESTIONS:SUCCESS_SUGGESTIONS;
-  renderSuggestions(chatSuggestions,items,fillPrompt);
-  chatSuggestions.hidden=currentScreen!=='chat'||Boolean(run);
 }
 function updateComposer(){
   const live=connected();
@@ -629,7 +610,6 @@ function startRun(id,text,selection){
   next.seq=runSeq;
   next.epoch=chatEpoch;
   run=next;
-  chatSuggestions.hidden=true;
   showScreen('chat');
   run.body.classList.add('is-streaming');
   renderProgress(run);
@@ -684,6 +664,7 @@ function describeTool(name,args){
     case 'create_variable':return 'Created a variable';
     case 'bind_variable':return 'Bound a variable';
     case 'get_variable_defs':return 'Read variable definitions';
+    case 'get_library_variables':return 'Read library variables';
     case 'extract_design_tokens':return 'Extracted design tokens';
     case 'duplicate_nodes':return 'Duplicated layers';
     case 'group_nodes':return 'Grouped layers';
@@ -892,7 +873,6 @@ function finishRun(status){
   showFeedback(finished);
   renderResultCard(finished,{total:0,nodes:[]});
   run=null;
-  applyChatSuggestions(status);
   updateComposer();
   scrollTranscript();
   if(!finished.pending)void loadChanges(finished);
@@ -1109,7 +1089,6 @@ setIcon(settingsClose,'close');
 setIcon(newChatButton,'plus');
 tryAgainButton.append(icon('retry'),document.createTextNode('Try again'));
 renderSuggestions(emptySuggestions,EMPTY_SUGGESTIONS,fillPrompt,true);
-renderSuggestions(chatSuggestions,[],fillPrompt);
 emptyComposerHost.appendChild(composer);
 disconnectedPort.textContent=port;
 bridgeVersion.textContent=`Local design bridge · v${version}`;

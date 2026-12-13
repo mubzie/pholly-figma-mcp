@@ -29,7 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - New `agent-info`, `prompt`, `prompt-cancel`, `prompt-reset`, and `agent` WebSocket frames. Prompts are accepted only from the socket that owns the registered file key.
 
 ### Changed
-- The plugin window opens at 360×660 with a compact single-row header, bottom-docked composer, and Light/Dark/System themes that follow Figma and the OS.
+- The plugin window opens at 360×575 with a compact single-row header, bottom-docked composer, and Light/Dark/System themes that follow Figma and the OS.
 - Motion: shared easing tokens, hover states gated behind `(hover: hover)` and `(pointer: fine)`, press feedback on every control, a reduced-motion mode that keeps opacity feedback, and entrances for the empty state, result card, tool-step accordion, selection chip, and copy confirmation.
 - Tool execution is shared between the MCP `tools/call` path and the in-plugin agent so validation, image inlining, RPC, and asset writes cannot drift.
 - The in-plugin assistant defaults to 24 tool rounds (configurable up to 40) and keeps the original task plus the newest user instruction when trimming history.

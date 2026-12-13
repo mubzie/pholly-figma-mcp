@@ -71,8 +71,8 @@ for (const state of ['empty', 'selection', 'streaming', 'failed', 'success', 'se
   });
 }
 
-test('empty state fits a 360x660 window without overflow', async ({ page }) => {
-  await page.setViewportSize({ width: 360, height: 660 });
+test('empty state fits a 360x575 window without overflow', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 575 });
   const errors = await loadFixture(page, { ...base, screen: 'empty' });
   await expect(page.locator('.empty-heading')).toBeVisible();
   const overflow = await page.evaluate(() => {
@@ -91,7 +91,7 @@ test('empty state fits a 360x660 window without overflow', async ({ page }) => {
 });
 
 test('theme toggle switches between light, dark, and system', async ({ page }) => {
-  await page.setViewportSize({ width: 360, height: 660 });
+  await page.setViewportSize({ width: 360, height: 575 });
   const errors = await loadFixture(page, { ...base, screen: 'empty' });
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await page.locator('#settingsButton').click();
@@ -106,7 +106,7 @@ test('theme toggle switches between light, dark, and system', async ({ page }) =
 });
 
 test('selection attachment warns when the canvas selection changes', async ({ page }) => {
-  await page.setViewportSize({ width: 360, height: 660 });
+  await page.setViewportSize({ width: 360, height: 575 });
   const errors = await loadFixture(page, selectionFixture);
   await expect(page.locator('.use-selection')).toContainText('Use selection · 3');
   const tools = await page.locator('.composer-tools').evaluate(element => ({ scroll: element.scrollWidth, client: element.clientWidth }));

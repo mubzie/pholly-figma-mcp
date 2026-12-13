@@ -15,6 +15,7 @@ const fixtures = readFileSync(join(pluginSrc, 'ui-fixtures.js'), 'utf8');
 const connect = readFileSync(join(pluginSrc, 'ui-connect.js'), 'utf8');
 const ui = [html, css, markdown, app, fixtures, connect].join('\n');
 const pluginCode = readFileSync(join(pluginSrc, 'code.ts'), 'utf8');
+const pluginManifest = JSON.parse(readFileSync(join(here, '..', '..', 'plugin', 'manifest.json'), 'utf8')) as { permissions?: string[] };
 const build = readFileSync(join(here, '..', '..', 'plugin', 'build.mjs'), 'utf8');
 
 test('file-info hello keeps the message type as hello-begin', () => {
@@ -63,8 +64,8 @@ test('the panel fills the plugin window with a fixed chat layout', () => {
   assert.match(html, /id="newChatButton"/);
 });
 
-test('the plugin opens at the compact 360x660 size and supports closing', () => {
-  assert.match(pluginCode, /figma\.showUI\(uiHtml, \{width: 360, height: 660, themeColors: true\}\)/);
+test('the plugin opens at the compact 360x575 size and supports closing', () => {
+  assert.match(pluginCode, /figma\.showUI\(uiHtml, \{width: 360, height: 575, themeColors: true\}\)/);
   assert.match(pluginCode, /if \(msg\.type === 'close'\) \{ figma\.closePlugin\(\); return; \}/);
   assert.match(pluginCode, /Math\.max\(360, Math\.min\(1200, width\)\)/);
   assert.match(pluginCode, /Math\.max\(480, Math\.min\(1200, height\)\)/);
@@ -213,8 +214,14 @@ test('REL-001: UI version and changelog window size match server package and cod
   assert.match(bundledHtml, new RegExp(`Local design bridge · v${serverPkg.version}`));
   assert.match(app, /const version='__PHOLLY_VERSION__'\.startsWith\('__'\)\?'0\.4\.0':'__PHOLLY_VERSION__'/);
 
-  // Changelog size matches the code size 360×660
-  assert.match(changelog, /plugin window opens at 360×660/);
+  // Changelog size matches the code size 360×575
+  assert.match(changelog, /plugin window opens at 360×575/);
+});
+
+test('post-run chat suggestions are removed while empty-state suggestions remain', () => {
+  assert.doesNotMatch(ui, /chatSuggestions|chat-suggestions|SUCCESS_SUGGESTIONS|FAILED_SUGGESTIONS|applyChatSuggestions/);
+  assert.match(html, /id="emptySuggestions"/);
+  assert.match(app, /EMPTY_SUGGESTIONS/);
 });
 
 test('TEST-002: markdown renderer safely escapes HTML, rejects javascript: links, and allows https: links', () => {
@@ -313,4 +320,12 @@ test('TEST-002: markdown renderer safely escapes HTML, rejects javascript: links
   assert.equal(context.__safeHref('https://example.com/ok'), 'https://example.com/ok');
   assert.equal(context.__safeHref('mailto:user@example.com'), 'mailto:user@example.com');
   assert.equal(context.__safeHref('data:text/html,<script>'), null);
+});
+
+test('plugin manifest and bridge expose team library variable discovery', () => {
+  assert.ok(Array.isArray(pluginManifest.permissions) && pluginManifest.permissions.includes('teamlibrary'));
+  assert.match(pluginCode, /figma\.teamLibrary\.getAvailableLibraryVariableCollectionsAsync/);
+  assert.match(pluginCode, /figma\.teamLibrary\.getVariablesInLibraryCollectionAsync/);
+  assert.match(pluginCode, /case 'get_library_variables':/);
+  assert.match(app, /case 'get_library_variables':return 'Read library variables'/);
 });

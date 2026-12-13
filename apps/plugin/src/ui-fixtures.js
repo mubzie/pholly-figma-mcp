@@ -12,8 +12,6 @@ function applyFixture(fixture){
   chatEpoch++;
   markdownFrame=0;
   transcript.replaceChildren();
-  chatSuggestions.replaceChildren();
-  chatSuggestions.hidden=true;
   info=undefined;
   attachedSelection=null;
   renderSelectionAttachment();
@@ -69,7 +67,6 @@ function applyFixture(fixture){
   showFeedback(target);
   if(fixture.screen==='success'&&fixture.result)renderResultCard(target,fixture.result);
   run=null;
-  applyChatSuggestions(target.status);
   updateComposer();
   scrollTranscript(true);
   setTimeout(()=>{if(!run)promptInput.focus({preventScroll:true});},0);

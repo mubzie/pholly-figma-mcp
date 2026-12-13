@@ -2,7 +2,7 @@ import uiHtml from 'virtual:ui-html';
 import { normalizeColor, clamp01 } from '../../server/src/color';
 import { assertConfirm, clampDepth, ChangeJournal, filterLibraryCollections, filterLibraryVariables, isPaintVariableField, isTextVariableField, matchesQuery, normalizeBatchOperation, normalizeLetterSpacing, normalizeLineHeight, normalizePadding, normalizeTextRange, normalizeVariableResolvedType, paintTarget, pickFields, resolveFontStyleFromAvailable, selectStyle, shouldCommit, STYLE_ID_FIELDS, TEXT_VARIABLE_FIELDS, textCharacters, type LibraryVariableEntry } from './policy';
 
-figma.showUI(uiHtml, {width: 360, height: 660, themeColors: true});
+figma.showUI(uiHtml, {width: 360, height: 575, themeColors: true});
 const maxSelectionIds = 200;
 const selectionMessage = () => {
   const selection = figma.currentPage.selection;
