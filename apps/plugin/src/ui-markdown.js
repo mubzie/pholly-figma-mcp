@@ -148,7 +148,7 @@ function renderList(lines,state,ordered,indent){
   }
   return list;
 }
-function renderBlocks(root,lines){
+function renderBlocks(root,lines,depth=0){
   let index=0;
   while(index<lines.length){
     const line=lines[index];
@@ -177,7 +177,8 @@ function renderBlocks(root,lines){
       const quoteLines=[];
       while(index<lines.length&&/^\s*>/.test(lines[index]))quoteLines.push(lines[index++].replace(/^\s*>\s?/,''));
       const quote=document.createElement('blockquote');
-      renderBlocks(quote,quoteLines);
+      if(depth>=12){const flat=document.createElement('p');flat.textContent=quoteLines.join('\n');quote.appendChild(flat);}
+      else renderBlocks(quote,quoteLines,depth+1);
       root.appendChild(quote);continue;
     }
     if(tableStart(lines,index)){

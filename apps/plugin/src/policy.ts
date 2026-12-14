@@ -11,6 +11,8 @@ export const MUTATING_METHODS = new Set([
 ]);
 
 const NESTED_QUANTIFIER = /(\([^)]*[+*][^)]*\))[+*{?]/;
+const QUANTIFIED_ALTERNATION = /\([^)]*\|[^)]*\)[+*{?]/;
+const BACKREFERENCE = /\\[1-9]/;
 
 export function isMutating(method: string): boolean {
   return MUTATING_METHODS.has(method);
@@ -126,6 +128,8 @@ export function compileSearch(query: string): RegExp | null {
   const source = trimmed.slice(1, -1);
   if (source.length > 80) throw new Error('Search pattern exceeds 80 characters');
   if (NESTED_QUANTIFIER.test(source)) throw new Error('Search pattern is too expensive');
+  if (QUANTIFIED_ALTERNATION.test(source)) throw new Error('Search pattern is too expensive');
+  if (BACKREFERENCE.test(source)) throw new Error('Search pattern is too expensive');
   try {
     return new RegExp(source, 'i');
   } catch {

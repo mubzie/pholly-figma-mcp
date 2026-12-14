@@ -122,6 +122,10 @@ test('search accepts substrings and rejects expensive patterns', () => {
   assert.equal(matchesQuery('Hero', '/hero/'), true);
   assert.equal(matchesQuery('nope', '/hero/'), false);
   assert.throws(() => matchesQuery('a', '/(a+)+/'), /expensive/);
+  assert.throws(() => matchesQuery('a', '/(a|aa)+$/'), /expensive/);
+  assert.throws(() => matchesQuery('a', '/^(foo|bar)+$/'), /expensive/);
+  assert.throws(() => matchesQuery('a', '/(a)\\1/'), /expensive/);
+  assert.equal(matchesQuery('ac', '/(a|b)c/'), true);
   assert.throws(() => matchesQuery('a', `/${'a'.repeat(81)}/`), /80/);
   assert.throws(() => matchesQuery('a', '/[/'), /valid regular expression/);
 });

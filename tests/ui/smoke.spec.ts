@@ -9,6 +9,7 @@ declare let callPlugin: (method: string, params?: Record<string, unknown>, timeo
 declare let scheduleQueue: () => void;
 declare let startRun: (id: string, text: string, selection: unknown) => void;
 declare let finishRun: (status: string) => void;
+declare let connect: () => void;
 
 type Fixture = Record<string, any>;
 
@@ -217,6 +218,52 @@ test('failed runs surface partial changes without trusting a failed reset', asyn
   await expect(second).toContainText('2 layers changed');
   await expect(second).toContainText('Change history may include edits from an earlier run.');
   await expect(second.getByRole('button', { name: 'Select in Figma' })).toBeDisabled();
+});
+
+test('clicking an empty-state suggestion fills the prompt and enables Send', async ({ page }) => {
+  await loadFixture(page, { ...base, screen: 'empty' });
+  const suggestion = page.locator('#emptySuggestions .suggestion').first();
+  await expect(suggestion).toBeVisible();
+  await suggestion.click();
+  await expect(page.locator('#prompt')).not.toHaveValue('');
+  await expect(page.locator('#send')).toBeEnabled();
+});
+
+test('deeply nested blockquotes render without crashing the renderer', async ({ page }) => {
+  const deep = { ...successFixture, response: '>'.repeat(2000) + ' deep quote' };
+  const errors = await loadFixture(page, deep);
+  await expect(page.locator('.response-body')).toContainText('deep quote');
+  expect(errors).toEqual([]);
+});
+
+test('reconnect closes the previous socket before dialing a new one', async ({ page }) => {
+  await loadFixture(page, { ...base, screen: 'empty' });
+  const result = await page.evaluate(() => {
+    const created: any[] = [];
+    (window as any).WebSocket = class {
+      url: string;
+      readyState = 1;
+      closed = false;
+      onopen: unknown = null;
+      onmessage: unknown = null;
+      onerror: unknown = null;
+      onclose: unknown = null;
+      constructor(url: string) { this.url = url; created.push(this); }
+      send() {}
+      close() { this.closed = true; this.readyState = 3; }
+    };
+    connect();
+    const first = created[created.length - 1];
+    connect();
+    const second = created[created.length - 1];
+    return {
+      count: created.length,
+      firstClosed: first.closed,
+      firstOnCloseCleared: first.onclose === null,
+      secondClosed: second.closed
+    };
+  });
+  expect(result).toEqual({ count: 2, firstClosed: true, firstOnCloseCleared: true, secondClosed: false });
 });
 
 test('markdown renderer safely escapes script tags and dangerous links', async ({ page }) => {

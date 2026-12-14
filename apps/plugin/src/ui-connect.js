@@ -1,3 +1,4 @@
+let replacedSocket=false;
 function requestFileInfo(){parent.postMessage({pluginMessage:{type:'ready'}},'*');}
 function stopRegistration(){
   if(registrationTimer){clearInterval(registrationTimer);registrationTimer=undefined;}
@@ -18,6 +19,16 @@ function connected(){return serverVerified&&(fixtureMode||(ws&&ws.readyState===1
 function connect(){
   stopRegistration();
   clearTimeout(retryTimer);
+  const previous=ws;
+  replacedSocket=Boolean(previous&&previous.readyState===1);
+  if(previous){
+    previous.onopen=null;
+    previous.onmessage=null;
+    previous.onerror=null;
+    previous.onclose=null;
+    try{previous.close();}catch{}
+    ws=undefined;
+  }
   inflightKey='';
   lastHello=null;
   serverVerified=false;
@@ -76,6 +87,12 @@ function connect(){
       return;
     }
     if(message.type==='error'&&message.code==='FILE_BUSY'){
+      if(replacedSocket){
+        replacedSocket=false;
+        setStatus('Reconnecting…','warning');
+        try{ws.close();}catch{}
+        return;
+      }
       busy=true;
       setStatus('File busy','error');
       updateComposer();

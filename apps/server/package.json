@@ -18,7 +18,9 @@
   "files": [
     "dist/",
     "plugin/",
-    "LICENSE"
+    "LICENSE",
+    "!dist/**/*.test.js",
+    "!dist/**/*.test.d.ts"
   ],
   "publishConfig": {
     "access": "public"

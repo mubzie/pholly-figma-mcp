@@ -279,11 +279,13 @@ function openSettings(){
   if(currentScreen!=='settings')previousScreen=currentScreen;
   updateSettings();
   showScreen('settings');
+  settingsBack.focus({preventScroll:true});
 }
 function closeSettings(){
-  if(!connected()&&connectionState==='error')return showScreen('disconnected');
-  if(previousScreen==='chat'||hasMessages())return showScreen('chat');
-  return showScreen('empty');
+  if(!connected()&&connectionState==='error')showScreen('disconnected');
+  else if(previousScreen==='chat'||hasMessages())showScreen('chat');
+  else showScreen('empty');
+  settingsButton.focus({preventScroll:true});
 }
 function updateEmptyState(){
   emptyView.classList.toggle('has-messages',hasMessages());
@@ -427,6 +429,7 @@ function renderSuggestions(container,items,handler,withTrailing=false){
 function fillPrompt(text){
   promptInput.value=text;
   autoResize();
+  updateComposer();
   promptInput.focus();
 }
 function updateComposer(){
@@ -610,10 +613,12 @@ function startRun(id,text,selection){
   next.seq=runSeq;
   next.epoch=chatEpoch;
   run=next;
+  const hadFocus=document.activeElement===promptInput;
   showScreen('chat');
   run.body.classList.add('is-streaming');
   renderProgress(run);
   updateComposer();
+  if(hadFocus)promptInput.focus({preventScroll:true});
   scrollTranscript(true);
 }
 function stepDuration(step){
@@ -865,14 +870,14 @@ function flushMarkdown(targetRun){
 function finishRun(status){
   if(!run)return;
   const finished=run;
+  run=null;
   finished.status=status;
   finished.endedAt=performance.now();
-  flushMarkdown(finished);
+  try{flushMarkdown(finished);}catch{finished.body.textContent=finished.text;}
   finished.body.classList.remove('is-streaming');
   renderProgress(finished);
   showFeedback(finished);
   renderResultCard(finished,{total:0,nodes:[]});
-  run=null;
   updateComposer();
   scrollTranscript();
   if(!finished.pending)void loadChanges(finished);
