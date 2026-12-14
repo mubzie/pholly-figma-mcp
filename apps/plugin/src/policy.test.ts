@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { assertConfirm, clampDepth, clampLibraryVariableLimit, ChangeJournal, createCommitTracker, filterLibraryCollections, filterLibraryVariables, isMutating, isPaintVariableField, isTextVariableField, matchesQuery, normalizeBatchOperation, normalizeLetterSpacing, normalizeLineHeight, normalizePadding, normalizeTextRange, normalizeVariableResolvedType, paintTarget, pickFields, resolveFontStyleFromAvailable, selectStyle, shouldCommit, textCharacters } from './policy.ts';
+import { assertConfirm, clampDepth, clampLibraryVariableLimit, ChangeJournal, createCommitTracker, filterLibraryCollections, filterLibraryVariables, gradientPaintType, isMutating, isPaintVariableField, isTextVariableField, matchesQuery, normalizeBatchOperation, normalizeLetterSpacing, normalizeLineHeight, normalizePadding, normalizeTextRange, normalizeVariableResolvedType, paintTarget, pickFields, resolveFontStyleFromAvailable, selectStyle, shouldCommit, textCharacters } from './policy.ts';
 
 test('mutating methods commit once, and render can opt out', () => {
   assert.equal(isMutating('delete_nodes'), true);
@@ -128,6 +128,14 @@ test('search accepts substrings and rejects expensive patterns', () => {
   assert.equal(matchesQuery('ac', '/(a|b)c/'), true);
   assert.throws(() => matchesQuery('a', `/${'a'.repeat(81)}/`), /80/);
   assert.throws(() => matchesQuery('a', '/[/'), /valid regular expression/);
+});
+
+test('gradient paints use the GRADIENT_* type Figma requires', () => {
+  assert.equal(gradientPaintType(undefined), 'GRADIENT_LINEAR');
+  assert.equal(gradientPaintType('lineAr'), 'GRADIENT_LINEAR');
+  assert.equal(gradientPaintType('RADIAL'), 'GRADIENT_RADIAL');
+  assert.equal(gradientPaintType('GRADIENT_DIAMOND'), 'GRADIENT_DIAMOND');
+  assert.throws(() => gradientPaintType('CONIC'), /Unsupported gradient type/);
 });
 
 test('paint targets accept singular and plural names', () => {

@@ -49,6 +49,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Markdown caps blockquote nesting, and a failed render no longer leaves a run stuck in the running state with an enabled Stop button.
 - `update_style` no longer renames a style when `name` was only used to select it; renames require `newName`.
 - `render_design` reconcile errors when an existing keyed layer has a different type instead of silently keeping the old node.
+- `set_gradient_fill` sends the `GRADIENT_*` paint type Figma requires; it previously sent the bare family name (`LINEAR`), which Figma rejects.
 - The published npm package excludes compiled tests.
 
 ### Security

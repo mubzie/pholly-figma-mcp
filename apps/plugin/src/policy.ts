@@ -148,6 +148,18 @@ export function paintTarget(target: unknown): 'fills' | 'strokes' {
   return 'fills';
 }
 
+export const GRADIENT_FAMILIES = ['LINEAR', 'RADIAL', 'ANGULAR', 'DIAMOND'] as const;
+
+/* Figma paint types are GRADIENT_*, not the bare family name. */
+export function gradientPaintType(value: unknown): string {
+  const raw = typeof value === 'string' ? value.trim().toUpperCase() : 'LINEAR';
+  const family = raw.startsWith('GRADIENT_') ? raw.slice('GRADIENT_'.length) : raw;
+  if (!(GRADIENT_FAMILIES as readonly string[]).includes(family)) {
+    throw new Error(`Unsupported gradient type: ${String(value)}`);
+  }
+  return `GRADIENT_${family}`;
+}
+
 export const RENDER_TYPES = new Set(['FRAME', 'TEXT', 'RECTANGLE', 'ELLIPSE', 'LINE']);
 
 export interface StyleCandidate {
