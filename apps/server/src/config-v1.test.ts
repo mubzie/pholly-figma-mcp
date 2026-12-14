@@ -1,12 +1,36 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { resolveLlmConfig } from './config/resolve.js';
 import { readConfigFile, writeConfigFile, setActiveProfile, updateProfile, unsetProfile } from './config/store.js';
 import { ConfigError } from './config/errors.js';
 import { withConfigHome } from './test-scaffolding.js';
 import { dispatchCli } from './cli.js';
+
+test('the config backup never keeps a plaintext API key', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'pholly-bak-'));
+  const configPath = join(dir, 'config.json');
+  try {
+    writeConfigFile(configPath, {
+      version: 1,
+      llm: {
+        active: 'openai',
+        profiles: {
+          openai: { baseUrl: 'https://api.example.com/v1', model: 'm', apiKey: 'sk-plaintext-LEFTOVER-123456' }
+        }
+      }
+    } as any);
+    updateProfile(configPath, 'openai', { model: 'm2' });
+    const backup = readFileSync(`${configPath}.bak`, 'utf8');
+    assert.equal(backup.includes('sk-plaintext-LEFTOVER-123456'), false);
+    assert.match(backup, /<redacted>/);
+    assert.equal(readConfigFile(configPath)?.llm?.profiles?.openai?.model, 'm2');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
 
 test('resolution precedence matrix: env > profile > legacy > default', () => {
   const legacyConfig = {

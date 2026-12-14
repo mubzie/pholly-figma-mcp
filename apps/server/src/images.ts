@@ -57,7 +57,7 @@ async function assertFetchable(url: URL, fetcher: typeof fetch): Promise<void> {
     return;
   }
   if (metadataNames.has(host)) throw new Error('Image host is a metadata address');
-  if (privateHosts.has(host)) throw new Error('Image host is a private address');
+  if (privateHosts.has(host) && !allowPrivateHosts()) throw new Error('Image host is a private address');
   let records: { address: string }[];
   try {
     records = await lookup(host, { all: true, verbatim: true });

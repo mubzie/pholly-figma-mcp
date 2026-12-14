@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, statSync, rmSync } from 'node:fs';
+import { chmodSync, mkdtempSync, statSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { bridgeMac, getOrCreateToken, macMatches, readyMac, tokenMatches } from './token.js';
@@ -18,6 +18,15 @@ test('creates a token file on first use', () => {
   const stat = statSync(join(configHome, 'pholly-figma-mcp', 'token'));
   assert.equal(stat.mode & 0o777, 0o600);
   assert.equal(statSync(configHome).mode & 0o777, 0o700);
+});
+
+test('tightens an existing token file that has loose permissions', () => {
+  const token = getOrCreateToken();
+  const file = join(configHome, 'pholly-figma-mcp', 'token');
+  chmodSync(file, 0o644);
+  assert.equal(statSync(file).mode & 0o777, 0o644);
+  assert.equal(getOrCreateToken(), token);
+  assert.equal(statSync(file).mode & 0o777, 0o600);
 });
 
 test('returns the same token across calls', () => {

@@ -46,6 +46,10 @@ export function parseCliArgs(rawArgs: string[]): {
 }
 
 export function runSetupCommand(args: string[]): number {
+  if (args.includes('--help') || args.includes('-h')) {
+    printHelp();
+    return 0;
+  }
   const here = fileURLToPath(new URL('../', import.meta.url));
   const bundled = join(here, 'plugin');
   const targetArg = args.find(a => !a.startsWith('-'));
@@ -126,6 +130,12 @@ export async function dispatchCli(argv: string[]): Promise<{ handled: boolean; e
 
   if (command === '--version' || command === '-v') {
     printVersion();
+    return { handled: true, exitCode: 0, options };
+  }
+
+  // A help flag anywhere in the subcommand arguments must not run the command.
+  if (subArgs.includes('--help') || subArgs.includes('-h')) {
+    printHelp();
     return { handled: true, exitCode: 0, options };
   }
 

@@ -59,12 +59,16 @@ setTimeout(sendFileInfo, 1000);
 setTimeout(sendFileInfo, 2500);
 
 async function execute(method:string, p:any):Promise<any> {
-  const result = await dispatch(method, p);
-  if (shouldCommit(method, p)) {
-    figma.commitUndo();
-    changeJournal.recordCommit(method, p);
+  const before=changeJournal.getSeq();
+  const commit=()=>{if(shouldCommit(method,p)&&changeJournal.getSeq()>before){figma.commitUndo();changeJournal.recordCommit(method,p);}};
+  try{
+    const result=await dispatch(method,p);
+    commit();
+    return result;
+  }catch(error){
+    commit();
+    throw error;
   }
-  return result;
 }
 async function dispatch(method:string, p:any):Promise<any> {
   switch(method) {

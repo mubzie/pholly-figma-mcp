@@ -1,7 +1,27 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { dispatchCli, parseCliArgs } from './cli.js';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dispatchCli, parseCliArgs, runSetupCommand } from './cli.js';
 import { withConfigHome, withFakeFetch, createFakeKeychain } from './test-scaffolding.js';
+
+test('a help flag never runs the command it is attached to', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'pholly-help-'));
+  const cwd = process.cwd();
+  try {
+    process.chdir(dir);
+    assert.equal(runSetupCommand(['--help']), 0);
+    assert.equal(existsSync(join(dir, 'pholly-figma-plugin')), false);
+    for (const argv of [['doctor', '--help'], ['config', '--help']]) {
+      const result = await dispatchCli(argv);
+      assert.equal(result.handled, true);
+      assert.equal(result.exitCode, 0);
+    }
+  } finally {
+    process.chdir(cwd);
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
 
 test('parseCliArgs extracts global options and positional commands', () => {
   const parsed = parseCliArgs(['--config', '/etc/pholly.json', '--quiet', 'config', 'path']);

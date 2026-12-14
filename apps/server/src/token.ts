@@ -1,5 +1,5 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { restrictToOwner } from './owner-only.js';
 import { configDir, tokenFilePath } from './paths.js';
@@ -11,12 +11,22 @@ export function getOrCreateToken(): string {
   if (existsSync(file)) {
     const stored = readFileSync(file, 'utf8').trim();
     if (stored) {
+      try {
+        chmodSync(file, 0o600);
+      } catch {
+        /* best effort on platforms without POSIX modes */
+      }
       restrictToOwner(file);
       return stored;
     }
   }
   const token = randomBytes(32).toString('hex');
   mkdirSync(configDir(), { recursive: true, mode: 0o700 });
+  try {
+    chmodSync(configDir(), 0o700);
+  } catch {
+    /* best effort */
+  }
   writeFileSync(file, `${token}\n`, { mode: 0o600 });
   restrictToOwner(file);
   return token;

@@ -1,7 +1,6 @@
 import {
   chmodSync,
   closeSync,
-  copyFileSync,
   existsSync,
   fsyncSync,
   mkdirSync,
@@ -70,6 +69,31 @@ export function readConfigFile(filePath: string = configFilePath()): ConfigFile 
   return validateConfigFile(parsed);
 }
 
+/**
+ * A backup keeps the shape of the previous config but never a plaintext key,
+ * and it is written to a fresh file so a symlink at `<config>.bak` cannot
+ * redirect the write.
+ */
+function writeSanitizedBackup(filePath: string): void {
+  const backupPath = `${filePath}.bak`;
+  const raw = readFileSync(filePath, 'utf8');
+  const scrubbed = raw.replace(/"apiKey"\s*:\s*"(?:[^"\\]|\\.)*"/g, '"apiKey": "<redacted>"');
+  try {
+    unlinkSync(backupPath);
+  } catch {
+    /* no existing backup */
+  }
+  const fd = openSync(backupPath, 'wx', 0o600);
+  try {
+    writeSync(fd, scrubbed, 0, 'utf8');
+    fsyncSync(fd);
+  } finally {
+    closeSync(fd);
+  }
+  chmodSync(backupPath, 0o600);
+  restrictToOwner(backupPath);
+}
+
 export interface WriteConfigOptions {
   /** When true, newConfig.llm.profiles replaces the existing profiles instead of merging. */
   replaceProfiles?: boolean;
@@ -92,11 +116,8 @@ export function writeConfigFile(filePath: string = configFilePath(), newConfig: 
     } catch {
       // If unparseable, we still backup and proceed to write valid config
     }
-    // Create backup file
     try {
-      copyFileSync(filePath, `${filePath}.bak`);
-      chmodSync(`${filePath}.bak`, 0o600);
-      restrictToOwner(`${filePath}.bak`);
+      writeSanitizedBackup(filePath);
     } catch {
       /* best effort backup */
     }

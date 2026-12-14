@@ -23,7 +23,6 @@ import { sanitizeSelection } from './selection.js';
 const serverVersion = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version as string;
 const maxBodyBytes = 2 * 1024 * 1024;
 const maxStdioLineBytes = 2 * 1024 * 1024;
-const leaderProofMs = 5_000;
 const supportedProtocolVersions = new Set(['2024-11-05', '2025-03-26', '2025-06-18']);
 
 type BridgeMode = 'leader' | 'follower' | 'rejected';
@@ -94,7 +93,6 @@ if (cliResult.handled) {
   let resolveMode: (mode: BridgeMode) => void = () => {};
   const bridgeMode = new Promise<BridgeMode>(resolve => { resolveMode = resolve; });
   let modeSettled = false;
-  let leaderProvedAt = 0;
   const settleMode = (mode: BridgeMode) => {
     if (modeSettled) return;
     modeSettled = true;
@@ -150,10 +148,7 @@ if (cliResult.handled) {
    * proof.
    */
   async function ensureLeaderProof(): Promise<boolean> {
-    if (Date.now() - leaderProvedAt < leaderProofMs) return true;
-    if (!(await checkLeaderProof())) return false;
-    leaderProvedAt = Date.now();
-    return true;
+    return checkLeaderProof();
   }
   async function rpc(request: Omit<BridgeRequest, 'id'>): Promise<BridgeResponse> {
     const mode = await bridgeMode;
@@ -503,7 +498,6 @@ if (cliResult.handled) {
         return;
       }
       console.error(`pholly-figma-mcp using existing bridge on http://localhost:${port}`);
-      leaderProvedAt = Date.now();
       settleMode('follower');
     });
   });

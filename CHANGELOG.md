@@ -50,6 +50,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `update_style` no longer renames a style when `name` was only used to select it; renames require `newName`.
 - `render_design` reconcile errors when an existing keyed layer has a different type instead of silently keeping the old node.
 - `set_gradient_fill` sends the `GRADIENT_*` paint type Figma requires; it previously sent the bare family name (`LINEAR`), which Figma rejects.
+- The config backup no longer keeps a plaintext `apiKey`, and it is written to a fresh file so a symlink at `config.json.bak` cannot redirect the write.
+- Provider error text and tool summaries use the shared redaction rules, so `sk-proj-…`, `sk-ant-…`, and `ghp_…` keys no longer reach the plugin UI.
+- An existing token file with loose permissions is tightened to `0600` on read, and the config directory is re-tightened to `0700`.
+- `setup --help`, `config --help`, and `doctor --help` print help instead of running the command; `setup --help` previously stamped a plugin into the working directory.
+- `PHOLLY_ALLOW_PRIVATE_IMAGE_HOSTS=1` now also allows the `localhost` hostname. Metadata addresses stay blocked.
+- A follower re-proves the leader on every request instead of reusing a proof for five seconds.
+- A mutating plugin call that throws after applying edits still commits its undo step, so the result card's Undo matches the document.
 - The published npm package excludes compiled tests.
 
 ### Security

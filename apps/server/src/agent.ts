@@ -2,6 +2,7 @@ import type { AgentEvent, AgentSelection } from '@pholly/figma-protocol';
 import type { LlmConfig } from './config.js';
 import type { McpToolResult } from './content.js';
 import type { ToolDefinition } from './tools.js';
+import { redactString } from './redact.js';
 
 export interface OpenAiToolCall {
   id: string;
@@ -104,7 +105,7 @@ function deltaText(content: unknown): string {
 }
 
 function sanitize(value: string): string {
-  return value
+  return redactString(value)
     .replace(/\b(sk|pk|key|token)[-_]?[A-Za-z0-9]{8,}\b/gi, '[redacted]')
     .replace(/\s+/g, ' ')
     .trim()
