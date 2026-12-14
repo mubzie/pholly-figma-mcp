@@ -5,9 +5,9 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.4.0] - unreleased
+## [0.4.0] - 2026-12-14
 
-> Note: The server package is `0.4.0` and the companion Figma plugin stays at `0.3.0` while the bridge wire protocol is unchanged. npm `latest` remains `0.3.0` until this release is tagged.
+> Note: The server package is `0.4.0`. The Figma plugin ships inside it and keeps the `0.3.0` package version. The bridge wire protocol only gained additive frames (`agent-info`, `prompt`, `prompt-cancel`, `prompt-reset`, `agent`), so an existing `0.3.0` plugin keeps working and `PROTOCOL_VERSION` stays `1`.
 
 ### Added
 - Configuration CLI for profile and secrets management: `config path`, `config show`, `config set`, `config use`, `config unset`, `config set-key`, `config unset-key`, `config migrate-key`, `config test`, `config models`, `config init`, and `doctor`.
@@ -41,9 +41,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `--config <path>` is honored by the default entry point, `serve`, and the config watcher (CFG-003).
 - Interactive `config init` saves under `--profile` when passed and stores the key under the same account (CFG-005).
 - The confirm-before-editing row no longer promises a gate that does not exist (UI-002).
-- A prompt no longer clears the session-wide change list (UI-003). Assistant text is capped at 250 KB with a truncation note, and streamed errors are appended instead of dropped (UI-004).
+- A prompt no longer clears the session-wide change list (UI-003). Assistant text is capped at 250,000 characters with a truncation note, and streamed errors are appended instead of dropped (UI-004).
 - Long assistant runs no longer lose the user's original request when the 200k-character history cap is reached. Old tool output is omitted first, then complete turns are dropped, and tool calls never lose their matching tool results.
 - `get_changes` guidance now makes clear that the tool only reports edits from the current plugin window, not whether an earlier run made changes.
+- Settings → Reconnect closes the previous socket before dialing, so a reconnect no longer leaves the bridge answering `FILE_BUSY` until the plugin window is closed.
+- `/regex/` search rejects quantified alternation and backreferences, which could backtrack catastrophically and freeze the plugin thread.
+- Markdown caps blockquote nesting, and a failed render no longer leaves a run stuck in the running state with an enabled Stop button.
+- `update_style` no longer renames a style when `name` was only used to select it; renames require `newName`.
+- `render_design` reconcile errors when an existing keyed layer has a different type instead of silently keeping the old node.
+- The published npm package excludes compiled tests.
 
 ### Security
 - `file:` secret references must resolve inside the Pholly secrets directory after `realpath` and be owner-only `0600` on Unix. Key removal is confined to the same directory (CFG-004).

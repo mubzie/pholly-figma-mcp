@@ -6,9 +6,9 @@ See [CHANGELOG.md](CHANGELOG.md) for release history.
 
 ## Status
 
-`0.4.0` (server: `0.4.0`, plugin package: `0.3.0`) is prepared but not yet published; npm `latest` remains `0.3.0` until it is tagged. This release adds configuration schema v1, multi-provider profiles, hot reload, diagnostics, secure secret references, a compact themed plugin window, and an expanded design-tool surface. See [CHANGELOG.md](CHANGELOG.md) and [docs/config.md](docs/config.md) for the configuration guide and release history.
+`0.4.0` (server: `0.4.0`, plugin package: `0.3.0`) adds configuration schema v1, multi-provider profiles, hot reload, diagnostics, secure secret references, a compact themed plugin window, and an expanded design-tool surface. See [CHANGELOG.md](CHANGELOG.md) and [docs/config.md](docs/config.md) for the configuration guide and release history. For the version npm currently serves, run `npm view @mubizzu/pholly-figma-mcp version`.
 
-The source supports MCP stdio, the live plugin bridge, multi-file routing, document/style/variable inspection, common node editing, image creation, component and instance authoring, variable creation and binding, batch edits, declarative tree rendering, gradients, effects, strokes, visibility, search, screenshots, design-token extraction, and an optional in-plugin assistant.
+The source supports MCP stdio, the live plugin bridge, multi-file routing, 62 tools covering document/style/variable inspection, common node editing, image creation, component and instance authoring, variable creation and binding, batch edits, declarative tree rendering, gradients, effects, strokes, visibility, search, screenshots, design-token extraction, and an optional in-plugin assistant (`360×575` plugin window).
 
 ## Build and run
 
@@ -45,7 +45,7 @@ For clients that use `command`/`args` (for example Codex-style JSON):
 
 Codex itself normally uses TOML. Use the same command and arguments in whichever shape your client documents. Claude Code, Claude Desktop, Cursor, VS Code, Gemini CLI, and Warp are not shipped with a config file; they need the same `node <abs>/apps/server/dist/index.js` stdio entry.
 
-Your MCP client starts the server automatically. For bridge-only debugging you may run `npm start`; do not also launch a second manual copy unless you are testing follower behavior. The default port is 1995. `/ping` is open; the other endpoints require the bearer token or the plugin handshake. Check the default with `curl http://127.0.0.1:1995/ping`.
+Your MCP client starts the server automatically. For bridge-only debugging you may run `npm start`; do not also launch a second manual copy unless you are testing follower behavior. The default port is `1995` (override with `PHOLLY_PORT`). `/ping` and `/prove` are open; `/files`, `/config`, `/rpc`, and `/mcp` require the bearer token, and `/ws` uses the mutual plugin handshake. Check the default with `curl http://127.0.0.1:1995/ping`.
 
 ## Check the bridge and the plugin
 
@@ -109,11 +109,11 @@ Hot reload is enabled by default: switching profiles (`pholly-figma-mcp config u
 
 See [docs/config.md](docs/config.md) for the complete CLI manual, secret reference types, and schema details.
 
-Environment variables (`PHOLLY_LLM_BASE_URL`, `PHOLLY_LLM_API_KEY`, `PHOLLY_LLM_MODEL`) and legacy single-object `config.json` remain fully supported and override file defaults.
+Environment variables (`PHOLLY_LLM_BASE_URL`, `PHOLLY_LLM_API_KEY`, `PHOLLY_LLM_MODEL`, `PHOLLY_LLM_MAX_ITERATIONS`, `PHOLLY_LLM_PROFILE`) and legacy single-object `config.json` remain fully supported and override file defaults.
 
 For a local model, point `baseUrl` at its OpenAI-compatible endpoint, for example `http://127.0.0.1:11434/v1` for Ollama. Loopback providers may omit `apiKey`; non-loopback providers require one. Use `config.json` when multiple MCP clients may start the bridge, because the process that owns the port, not every client, serves the plugin.
 
-The plugin shows the model name when connected. Replies render Markdown (headings, lists, tables, code, and links); raw HTML stays text, and links are limited to `http(s)` and `mailto`. One prompt runs per file at a time; the Stop button aborts the current run, and New chat clears the in-memory history. The assistant blocks `delete_nodes`, `undo`, `redo`, `list_files`, `commit_undo`, `clear_changes`, `export_selection_assets`, `save_screenshots`, and `create_image`, forces `confirmDelete: false` on `render_design`, and applies the same rule inside `batch`. Screenshots are not sent to the model, so the assistant works from the textual inspection data.
+The plugin shows the model name when connected. Replies render Markdown (headings, lists, tables, code, and links); raw HTML stays text, and links are limited to `http(s)` and `mailto`. One prompt runs per file at a time (up to `8,000` characters, with up to `200` selected node IDs attached; `24` tool rounds by default, configurable `1–40`). Assistant output is capped at `250,000` characters, tool results at `16,000` characters, and in-memory history at `200,000` characters. The Stop button aborts the current run, and New chat clears the in-memory history. The assistant blocks `delete_nodes`, `undo`, `redo`, `list_files`, `commit_undo`, `clear_changes`, `export_selection_assets`, `save_screenshots`, and `create_image`, forces `confirmDelete: false` on `render_design`, and applies the same rule inside `batch`. Screenshots are not sent to the model, so the assistant works from the textual inspection data.
 
 The key stays in the bridge process and config file. It is never stamped into the plugin. The plugin only talks to the local WebSocket; the bridge calls the provider directly.
 
@@ -130,7 +130,7 @@ The project is MIT licensed. See [SECURITY.md](SECURITY.md) for how to report a 
 ## Notable tools
 
 - `inspect_selection` returns a detailed textual UI specification and an optional native screenshot.
-- `export_selection_assets` extracts raster fills and vector candidates into a project-relative directory, without overwriting different existing files.
+- `export_selection_assets` extracts raster fills and vector candidates into a project-relative directory (`public/figma-assets` by default; `25 MB` per asset, `100 MB` total bundle cap), without overwriting different existing files.
 - `render_design` creates or reconciles a nested design tree. Use stable `key` values with `mode: "reconcile"`. Reconcile deletes keyed children that are present in the parent but absent from a supplied `children` array only when `confirmDelete: true`; otherwise it refuses before changing anything. Omitting `children` deletes nothing.
 - `create_component`, `create_instance`, `set_instance_properties`, `swap_instance_component`, `detach_instance`, and `reset_instance_overrides` cover the common component workflow; `get_components` lists local components by name.
 - Style authoring: `create_style` and `update_style` create or patch local PAINT, TEXT, and EFFECT styles, including paint variables, font metrics, and effects. `rename_style` renames paint, text, effect, or grid styles by ID or unique name; `get_styles` accepts a `type` and name `query` to keep large style libraries readable.
@@ -139,9 +139,9 @@ The project is MIT licensed. See [SECURITY.md](SECURITY.md) for how to report a 
 - `batch` runs non-destructive operations in sequence. Each operation is `{method, params}`, and `continueOnError: true` returns per-operation results instead of stopping at the first failure. It rejects `delete_nodes`, nested `batch`, `undo`, `commit_undo`, `clear_changes`, `create_image`, `export_selection_assets`, `save_screenshots`, and `list_files`. A failed operation still leaves earlier operations applied, so keep batches small and idempotent where it matters.
 - `validate_design` checks a tree before rendering it. `commitUndo: false` on `render_design` skips the undo snapshot; the default commits one step.
 - Editing: `set_gradient_fill`, `set_effects`, `set_stroke_properties`, `set_node_visibility`, `set_solid_fill` (hex or rgba), and `set_text_properties` (font, size, alignment, color, and bounds). `set_node_properties` accepts individual corner radii, constraints, alignment/sizing, and style links, and `set_text_properties` also accepts style links, text variable fields, ranges, and `unbindVariables`. Mixed-font text is loaded per range rather than through a single `fontName`.
-- Search: `find_nodes` matches by name and can also filter by `styleId`, `variableId`, or solid `color`; `find_text` matches content. Both accept substring or `/regex/` patterns, an optional type filter, and a page. Patterns are capped at 80 characters.
-- Session: `get_path`, `undo`, `redo` (always reports that the Plugin API has no redo), `get_changes`, and `clear_changes`. `undo` triggers the editor undo; it is not scoped to the bridge, so it can undo the user's last edit.
-- Export and analysis: `save_screenshots` writes explicit node lists to `public/figma-screenshots/`, and `extract_design_tokens` summarizes a page's typography, colors, radii, spacing, and opacities, plus the `usedStyles` and `usedVariables` actually applied.
+- Search: `find_nodes` matches by name and can also filter by `styleId`, `variableId`, or solid `color`; `find_text` matches content. Both accept substring or `/regex/` patterns, an optional type filter (`find_nodes`), and a page (`limit` up to `200`, default `50`). Patterns are capped at `80` characters.
+- Session: `get_path`, `undo`, `redo` (always reports that the Plugin API has no redo), `get_changes` (supports `sinceSeq`/`sinceCommits` snapshots and returns `commitCount` for per-run undo), `clear_changes`, and `commit_undo`. `undo` triggers the editor undo; it is not scoped to the bridge, so it can undo the user's last edit.
+- Export and analysis: `save_screenshots` writes explicit node lists to `public/figma-screenshots/`, and `extract_design_tokens` summarizes a page's typography, colors, radii, spacing, and opacities, plus the `usedStyles` and `usedVariables` actually applied (`maxNodes` defaults to `2,000`, max `10,000`).
 - Inspection values: `get_styles` includes the paint, font, effect, and grid payloads. `get_selection`, `get_node`, and `get_design_context` accept `includeDetails` and `fields` to bound or project their payloads; `get_design_context` errors on an unknown node id instead of silently returning the page.
 
 ## First-use checklist
@@ -149,7 +149,7 @@ The project is MIT licensed. See [SECURITY.md](SECURITY.md) for how to report a 
 1. Run `npm install && npm run build && npm run setup`.
 2. Import `pholly-figma-plugin/manifest.json` into Figma.
 3. Run the plugin in every file the agent should access.
-4. Optional: configure `PHOLLY_LLM_*` or `config.json` and restart the bridge to use the prompt box inside Figma.
+4. Optional: run `pholly-figma-mcp config init` (reloads live in `config.json`), or set `PHOLLY_LLM_*` environment variables and restart the bridge, to use the prompt box inside Figma.
 5. Restart the MCP client after adding the configuration.
 6. Ask the agent to call `list_files`; pass the returned `fileKey` for multi-file work.
 
@@ -160,14 +160,14 @@ The plugin must be running in Figma's Design editor for write operations. Dev Mo
 The bridge is local-first and locked down by default:
 
 - The HTTP server and WebSocket bridge bind to `127.0.0.1` and `::1` only. The IPv6 listener is best effort, so the plugin keeps working on IPv4-only machines.
-- A per-machine bearer token guards `/files`, `/rpc`, and `/mcp`. The token lives at `$XDG_CONFIG_HOME/pholly-figma-mcp/token` (falling back to `~/.config/pholly-figma-mcp/token`) and can be overridden with `PHOLLY_TOKEN`.
+- A per-machine bearer token guards `/files`, `/config`, `/rpc`, and `/mcp`. The token lives at `$XDG_CONFIG_HOME/pholly-figma-mcp/token` (falling back to `~/.config/pholly-figma-mcp/token`) and can be overridden with `PHOLLY_TOKEN`.
 - The plugin proves it knows the token with an HMAC challenge. The raw token is not sent on the WebSocket.
 - The server also proves it knows the token: `ready` carries a MAC over both the plugin's challenge nonce and a server nonce that the plugin sent. Until that MAC verifies, the plugin drops any frame with a `method`. A process that merely accepts `ws://localhost:1995` cannot make the plugin read or edit a document.
 - Setup stamps `ws://localhost:<port>` and the matching `networkAccess` allowlist into the plugin, so a non-default `PHOLLY_PORT` still matches. The host name is `localhost` because Figma's manifest validator rejects IP literals in `allowedDomains`; the server binds both loopback addresses so the name cannot split across IPv4 and IPv6.
 - MAC domains are separate for `prove`, `hello`, and `ready`. A `/prove` MAC cannot register a plugin, and the file key `leader` is reserved and rejected.
 - HTTP requests with a missing or non-local `Host` header are refused (blocks DNS rebinding), and WebSocket upgrades from non-local `Origin`s are rejected.
 - A connected file key can only be claimed by the plugin that currently owns it. A second window is told the file is busy.
-- `create_image` fetches http(s) images in the bridge and blocks loopback, private, link-local, and metadata addresses on the first request and on every redirect, with a 15 MB cap. Set `PHOLLY_ALLOW_PRIVATE_IMAGE_HOSTS=1` only if you deliberately need a local image server.
+- `create_image` fetches http(s) images in the bridge and blocks loopback, private, link-local, and metadata addresses on the first request and on every redirect (max `5` redirects), with a `15 MB` cap. Set `PHOLLY_ALLOW_PRIVATE_IMAGE_HOSTS=1` only if you deliberately need a local image server.
 - Exported assets and screenshots must stay inside the server process working directory after resolving symlinks. Identical bytes are deduplicated; different bytes are never overwritten.
 - On Windows, `0600` is not an ACL. `setup` and the token file additionally restrict access to the current user with `icacls` (`/inheritance:r`, one full-control entry). This is best effort; check the ACL if the machine is shared.
 - On Unix, the config directory is mode `0700` and the token is mode `0600`. On Windows, treat that as advisory and rely on the ACL.
