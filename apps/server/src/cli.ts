@@ -11,7 +11,6 @@ import { setColorEnabled } from './cli/output.js';
 
 export interface CliOptions {
   configPath?: string;
-  quiet: boolean;
   noColor: boolean;
 }
 
@@ -21,16 +20,13 @@ export function parseCliArgs(rawArgs: string[]): {
   options: CliOptions;
 } {
   const options: CliOptions = {
-    quiet: false,
     noColor: false
   };
   const filtered: string[] = [];
 
   for (let i = 0; i < rawArgs.length; i++) {
     const arg = rawArgs[i];
-    if (arg === '--quiet') {
-      options.quiet = true;
-    } else if (arg === '--no-color') {
+    if (arg === '--no-color') {
       options.noColor = true;
     } else if (arg === '--config') {
       options.configPath = rawArgs[++i];
@@ -96,7 +92,6 @@ Commands:
 
 Options:
   --config <path>                 Custom config file path
-  --quiet                         Suppress informational output
   --no-color                      Disable colored output
   --help, -h                      Show help
   --version, -v                   Show version`);

@@ -96,7 +96,6 @@ test('doctor identifies configuration status and emits structured report', async
       async () => {
         const report = await runDoctorDiagnostics({
           configPath,
-          quiet: false,
           noColor: true
         });
 
@@ -168,7 +167,6 @@ test('doctor resolves secret refs and probes provider with effective key', async
       async () => {
         const report = await runDoctorDiagnostics({
           configPath,
-          quiet: false,
           noColor: true
         });
 

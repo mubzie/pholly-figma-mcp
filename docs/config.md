@@ -114,7 +114,6 @@ Start the MCP stdio and local WebSocket/HTTP bridge server (this is the default 
 ## Global Options
 
 - `--config <path>`: Custom configuration file path (useful for testing or CI; also accepted as `--config=<path>`).
-- `--quiet`: Suppress informational output.
 - `--no-color`: Disable colored terminal formatting.
 - `--help, -h`: Show command help.
 - `--version, -v`: Print package version.

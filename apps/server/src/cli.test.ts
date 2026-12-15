@@ -24,12 +24,19 @@ test('a help flag never runs the command it is attached to', async () => {
 });
 
 test('parseCliArgs extracts global options and positional commands', () => {
-  const parsed = parseCliArgs(['--config', '/etc/pholly.json', '--quiet', 'config', 'path']);
+  const parsed = parseCliArgs(['--config', '/etc/pholly.json', 'config', 'path']);
   assert.equal(parsed.command, 'config');
   assert.deepEqual(parsed.subArgs, ['path']);
   assert.equal(parsed.options.configPath, '/etc/pholly.json');
-  assert.equal(parsed.options.quiet, true);
+  assert.equal('quiet' in parsed.options, false);
   assert.equal(parsed.options.noColor, false);
+  assert.equal(parseCliArgs(['--quiet', 'config', 'path']).command, '--quiet');
+});
+
+test('--quiet is rejected as an unknown option', async () => {
+  const result = await dispatchCli(['--quiet']);
+  assert.equal(result.handled, true);
+  assert.equal(result.exitCode, 2);
 });
 
 test('config path prints default and custom paths', async () => {
