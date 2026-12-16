@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { assertConfirm, clampDepth, clampLibraryVariableLimit, ChangeJournal, createCommitTracker, filterLibraryCollections, filterLibraryVariables, gradientPaintType, isMutating, isPaintVariableField, isTextVariableField, matchesQuery, normalizeBatchOperation, normalizeLetterSpacing, normalizeLineHeight, normalizePadding, normalizeTextRange, normalizeVariableResolvedType, paintTarget, pickFields, resolveFontStyleFromAvailable, selectStyle, shouldCommit, textCharacters } from './policy.ts';
+import { assertConfirm, clampDepth, clampLibraryVariableLimit, ChangeJournal, createCommitTracker, filterLibraryCollections, filterLibraryVariables, gradientPaintType, isMutating, isPaintVariableField, isTextVariableField, matchesQuery, normalizeBatchOperation, normalizeLetterSpacing, normalizeLineHeight, normalizePadding, normalizeTextRange, normalizeVariableResolvedType, paintTarget, pickFields, resolveFontStyleFromAvailable, resolveInstancePosition, selectStyle, shouldCommit, textCharacters } from './policy.ts';
 
 test('mutating methods commit once, and render can opt out', () => {
   assert.equal(isMutating('delete_nodes'), true);
@@ -295,4 +295,28 @@ test('library variable filtering normalizes types, matches collection/name, and 
     { total: 3, returned: 2, truncated: true, variables: [entries[0], entries[1]] }
   );
   assert.throws(() => filterLibraryVariables([], { query: '/(a+)+/' }), /expensive/);
+});
+
+test('resolveInstancePosition places page instances next to same-page components unless parentId or coordinates override', () => {
+  const anchorBox = { x: 100, y: 200, width: 120, height: 48 };
+  assert.deepEqual(
+    resolveInstancePosition({ isCurrentPageParent: true, samePage: true, anchorBox }),
+    { x: 244, y: 200 }
+  );
+  assert.deepEqual(
+    resolveInstancePosition({ x: 500, isCurrentPageParent: true, samePage: true, anchorBox }),
+    { x: 500, y: 200 }
+  );
+  assert.deepEqual(
+    resolveInstancePosition({ x: 10, y: 20, isCurrentPageParent: false, samePage: true, anchorBox }),
+    { x: 10, y: 20 }
+  );
+  assert.deepEqual(
+    resolveInstancePosition({ isCurrentPageParent: false, samePage: true, anchorBox }),
+    {}
+  );
+  assert.deepEqual(
+    resolveInstancePosition({ isCurrentPageParent: true, samePage: false, anchorBox }),
+    {}
+  );
 });

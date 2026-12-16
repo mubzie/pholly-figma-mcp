@@ -10,6 +10,9 @@ declare let scheduleQueue: () => void;
 declare let startRun: (id: string, text: string, selection: unknown) => void;
 declare let finishRun: (status: string) => void;
 declare let connect: () => void;
+declare let info: any;
+declare const token: string;
+declare function hmacSha256Hex(key: string, data: string): string;
 
 type Fixture = Record<string, any>;
 
@@ -264,6 +267,61 @@ test('reconnect closes the previous socket before dialing a new one', async ({ p
     };
   });
   expect(result).toEqual({ count: 2, firstClosed: true, firstOnCloseCleared: true, secondClosed: false });
+});
+
+test('reconnect stays on Reconnecting… across transient FILE_BUSY and reaches Connected', async ({ page }) => {
+  await loadFixture(page, { ...base, screen: 'empty' });
+  const statuses = await page.evaluate(async () => {
+    const seen: string[] = [];
+    const label = document.getElementById('statusLabel')!;
+    const observer = new MutationObserver(() => {
+      if (label.textContent) seen.push(label.textContent);
+    });
+    observer.observe(label, { childList: true, characterData: true, subtree: true });
+
+    info = { fileKey: 'qa-file', name: 'QA File', pageId: '0:1', pageName: 'Page 1', editorType: 'figma' };
+    let attempts = 0;
+    (window as any).WebSocket = class {
+      readyState = 1;
+      onopen: ((e?: any) => void) | null = null;
+      onmessage: ((e: any) => void) | null = null;
+      onerror: ((e?: any) => void) | null = null;
+      onclose: ((e?: any) => void) | null = null;
+      constructor() {
+        attempts += 1;
+        const attempt = attempts;
+        setTimeout(() => {
+          this.onopen?.();
+          if (attempt === 2) {
+            this.onmessage?.({ data: JSON.stringify({ type: 'error', code: 'FILE_BUSY', message: 'Busy' }) });
+            return;
+          }
+          if (attempt >= 3) {
+            const nonce = 'a'.repeat(64);
+            const serverNonce = 'b'.repeat(64);
+            this.onmessage?.({ data: JSON.stringify({ type: 'challenge', nonce, serverNonce }) });
+            const mac = hmacSha256Hex(token, `ready\u0000${nonce}.${serverNonce}\u0000qa-file`);
+            this.onmessage?.({ data: JSON.stringify({ type: 'ready', fileKey: 'qa-file', mac }) });
+          }
+        }, 0);
+      }
+      send() {}
+      close() {
+        this.readyState = 3;
+        this.onclose?.();
+      }
+    };
+
+    connect();
+    await new Promise(r => setTimeout(r, 20));
+    connect();
+    await new Promise(r => setTimeout(r, 200));
+    observer.disconnect();
+    return seen;
+  });
+  expect(statuses).toContain('Reconnecting…');
+  expect(statuses).not.toContain('Disconnected');
+  expect(statuses[statuses.length - 1]).toBe('Connected');
 });
 
 test('markdown renderer safely escapes script tags and dangerous links', async ({ page }) => {

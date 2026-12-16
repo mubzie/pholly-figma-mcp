@@ -513,3 +513,33 @@ export function filterLibraryVariables<T extends LibraryVariableEntry>(
     variables
   };
 }
+
+export interface RectLike {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export function resolveInstancePosition(options: {
+  x?: unknown;
+  y?: unknown;
+  isCurrentPageParent: boolean;
+  samePage: boolean;
+  anchorBox?: RectLike | null;
+  gap?: number;
+}): { x?: number; y?: number } {
+  const explicitX = typeof options.x === 'number' && Number.isFinite(options.x) ? options.x : undefined;
+  const explicitY = typeof options.y === 'number' && Number.isFinite(options.y) ? options.y : undefined;
+  if (!options.isCurrentPageParent || !options.samePage || !options.anchorBox) {
+    return {
+      ...(explicitX !== undefined ? { x: explicitX } : {}),
+      ...(explicitY !== undefined ? { y: explicitY } : {})
+    };
+  }
+  const gap = typeof options.gap === 'number' && Number.isFinite(options.gap) ? options.gap : 24;
+  return {
+    x: explicitX ?? (options.anchorBox.x + options.anchorBox.width + gap),
+    y: explicitY ?? options.anchorBox.y
+  };
+}

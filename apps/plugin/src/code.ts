@@ -1,6 +1,6 @@
 import uiHtml from 'virtual:ui-html';
 import { normalizeColor, clamp01 } from '../../server/src/color';
-import { assertConfirm, clampDepth, ChangeJournal, filterLibraryCollections, filterLibraryVariables, gradientPaintType, isPaintVariableField, isTextVariableField, matchesQuery, normalizeBatchOperation, normalizeLetterSpacing, normalizeLineHeight, normalizePadding, normalizeTextRange, normalizeVariableResolvedType, paintTarget, pickFields, resolveFontStyleFromAvailable, selectStyle, shouldCommit, STYLE_ID_FIELDS, TEXT_VARIABLE_FIELDS, textCharacters, type LibraryVariableEntry } from './policy';
+import { assertConfirm, clampDepth, ChangeJournal, filterLibraryCollections, filterLibraryVariables, gradientPaintType, isPaintVariableField, isTextVariableField, matchesQuery, normalizeBatchOperation, normalizeLetterSpacing, normalizeLineHeight, normalizePadding, normalizeTextRange, normalizeVariableResolvedType, paintTarget, pickFields, resolveFontStyleFromAvailable, resolveInstancePosition, selectStyle, shouldCommit, STYLE_ID_FIELDS, TEXT_VARIABLE_FIELDS, textCharacters, type LibraryVariableEntry } from './policy';
 
 figma.showUI(uiHtml, {width: 360, height: 575, themeColors: true});
 const maxSelectionIds = 200;
@@ -137,7 +137,7 @@ async function dispatch(method:string, p:any):Promise<any> {
     case 'create_image': return createImage(p);
     case 'get_components': return listComponents(p);
     case 'create_component': { const source=requireNode(p.nodeId);if(source.type==='COMPONENT')return serialize(source);const c=figma.createComponentFromNode(source);if(p.name)c.name=p.name;recordChange(c);return serialize(c); }
-    case 'create_instance': { const c=requireNode(p.componentId);if(c.type!=='COMPONENT')throw new Error('Node is not a component');const i=c.createInstance();(p.parentId?requireNode(p.parentId):figma.currentPage as any).appendChild(i);recordChange(i);return serialize(i); }
+    case 'create_instance': { const c=requireNode(p.componentId);if(c.type!=='COMPONENT')throw new Error('Node is not a component');const parent=(p.parentId?requireNode(p.parentId):figma.currentPage) as any;const i=c.createInstance();parent.appendChild(i);const anchor=(c.parent?.type==='COMPONENT_SET'?c.parent:c) as any;const box=anchor.absoluteBoundingBox??(typeof anchor.x==='number'&&typeof anchor.y==='number'&&typeof anchor.width==='number'&&typeof anchor.height==='number'?{x:anchor.x,y:anchor.y,width:anchor.width,height:anchor.height}:null);const pos=resolveInstancePosition({x:p.x,y:p.y,isCurrentPageParent:parent===figma.currentPage,samePage:pageOf(c)===figma.currentPage,anchorBox:box});if(pos.x!==undefined)i.x=pos.x;if(pos.y!==undefined)i.y=pos.y;recordChange(i);return serialize(i); }
     case 'set_instance_properties': { const i=requireNode(p.nodeId);if(i.type!=='INSTANCE')throw new Error('Node is not an instance');i.setProperties(p.properties??{});recordChange(i);return serialize(i); }
     case 'swap_instance_component': { const i=requireNode(p.nodeId);const c=requireNode(p.componentId);if(i.type!=='INSTANCE'||c.type!=='COMPONENT')throw new Error('Expected instance and component');i.swapComponent(c);recordChange(i);return serialize(i); }
     case 'detach_instance': { const i=requireNode(p.nodeId);if(i.type!=='INSTANCE')throw new Error('Node is not an instance');const d=i.detachInstance();recordChange(d);return serialize(d); }
@@ -201,6 +201,7 @@ async function dispatch(method:string, p:any):Promise<any> {
     default: throw new Error(`Unsupported method: ${method}`);
   }
 }
+function pageOf(node:BaseNode|null):PageNode|null { let current:BaseNode|null=node; while(current&&current.type!=='PAGE')current=current.parent; return current?.type==='PAGE'?current:null; }
 function requireNode(id:string):SceneNode { const n=figma.getNodeById(id);if(!n)throw new Error(`Node not found: ${id}`);return n as SceneNode; }
 function requireId(value:any):string { if(typeof value!=='string'||!value)throw new Error('A non-empty node id is required'); return value; }
 function applyLayout(n:any,l:any){
