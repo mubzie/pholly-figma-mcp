@@ -2,127 +2,182 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<style>
-:root{color-scheme:dark;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-synthesis:none;-webkit-font-smoothing:antialiased}
-*{box-sizing:border-box}
-body{margin:0;width:max-content;min-width:250px;background:#0c1224;color:#f5f7ff;font-size:12px;overflow:hidden;user-select:none}
-.panel{position:relative;display:flex;flex-direction:column;width:100%;min-width:250px;padding:18px 18px 16px;overflow:hidden;background:radial-gradient(180px 150px at 92% 5%,rgba(105,91,255,.22),transparent 70%),linear-gradient(145deg,#10182e 0%,#0c1224 72%)}
-.panel:after{content:"";position:absolute;width:220px;height:220px;right:-110px;bottom:-130px;border:1px solid rgba(157,145,255,.11);border-radius:50%;box-shadow:0 0 0 24px rgba(157,145,255,.025),0 0 0 48px rgba(157,145,255,.018);pointer-events:none}
-.header{position:relative;z-index:1;display:flex;align-items:center;justify-content:space-between;margin-bottom:17px}
-.brand{display:flex;align-items:center;gap:10px}
-.mark{position:relative;width:30px;height:30px;border-radius:10px;background:linear-gradient(145deg,#786cff,#4f46d7);box-shadow:0 8px 18px rgba(91,78,235,.3),inset 0 1px rgba(255,255,255,.32);transform:rotate(-7deg)}
-.mark:before,.mark:after{content:"";position:absolute;background:#fff;border-radius:4px;transform:rotate(7deg)}
-.mark:before{width:12px;height:5px;left:8px;top:9px;opacity:.95}.mark:after{width:7px;height:5px;left:8px;top:16px;opacity:.6}
-.brand-title{font-size:15px;font-weight:720;letter-spacing:-.02em;line-height:1.1}.brand-subtitle{margin-top:3px;color:#8d9ab9;font-size:10px;line-height:1.2;letter-spacing:.02em}
-.pulse{width:8px;height:8px;border-radius:50%;background:#717b9a;box-shadow:0 0 0 4px rgba(113,123,154,.1)}
-.workspace{position:relative;z-index:1;display:grid;width:100%;grid-template-columns:minmax(0,1fr)}
-.card{border:1px solid rgba(163,175,221,.12);border-radius:14px;background:rgba(20,29,53,.78);box-shadow:0 12px 28px rgba(0,0,0,.16),inset 0 1px rgba(255,255,255,.035)}
-.meta-card{padding:5px 13px}.meta-row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:38px;border-bottom:1px solid rgba(163,175,221,.1)}.meta-row:last-child{border-bottom:0}.meta-label{color:#8d9ab9;font-size:11px}.meta-value{max-width:160px;overflow:hidden;color:#f3f5ff;font-size:11px;font-weight:650;letter-spacing:-.01em;text-overflow:ellipsis;white-space:nowrap}.meta-value.muted{color:#697795;font-weight:520}
-.footer{position:relative;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:12px;width:0;min-width:100%;margin-top:15px}.status-chip{display:inline-flex;align-items:center;gap:8px;min-width:0;max-width:100%;min-height:29px;padding:0 11px;border-radius:999px;background:rgba(113,123,154,.12);color:#b4bfd7;font-size:11px;font-weight:650;letter-spacing:.005em;transition:background-color .2s ease,color .2s ease}.status-dot{flex:none;width:7px;height:7px;border-radius:50%;background:#8b98b6;box-shadow:0 0 0 4px rgba(139,152,182,.1)}#statusText{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.status-chip[data-state=connected]{background:rgba(38,190,112,.13);color:#baf6d0}.status-chip[data-state=connected] .status-dot{background:#35d27d;box-shadow:0 0 0 4px rgba(53,210,125,.12)}.status-chip[data-state=error]{background:rgba(255,91,103,.13);color:#ffc3c7}.status-chip[data-state=error] .status-dot{background:#ff5964;box-shadow:0 0 0 4px rgba(255,89,100,.13)}.build{flex:none;color:#667492;font-size:10px;font-variant-numeric:tabular-nums}
-</style>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>/*__UI_CSS__*/</style>
 </head>
 <body>
-<main class="panel">
-  <header class="header">
-    <div class="brand"><span class="mark" aria-hidden="true"></span><div><div class="brand-title">Pholly Figma MCP</div><div class="brand-subtitle">Local design bridge</div></div></div>
-    <span class="pulse" id="pulse" aria-hidden="true"></span>
-  </header>
-  <section class="workspace">
-    <div class="card meta-card">
-      <div class="meta-row"><span class="meta-label">File</span><strong class="meta-value muted" id="fileName">Unknown file</strong></div>
-      <div class="meta-row"><span class="meta-label">Page</span><strong class="meta-value muted" id="pageName">Waiting…</strong></div>
-      <div class="meta-row"><span class="meta-label">Selection</span><strong class="meta-value" id="selection">0 nodes</strong></div>
+<svg class="icon-sprite" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="i-code" viewBox="0 0 16 16"><path d="M5.6 3.8 1.9 8l3.7 4.2M10.4 3.8 14.1 8l-3.7 4.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 16 16"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="5.5" cy="4.5" r="1.25" fill="var(--panel)" stroke="currentColor" stroke-width="1.35"/><circle cx="10.5" cy="8" r="1.25" fill="var(--panel)" stroke="currentColor" stroke-width="1.35"/><circle cx="6.5" cy="11.5" r="1.25" fill="var(--panel)" stroke="currentColor" stroke-width="1.35"/></symbol>
+  <symbol id="i-close" viewBox="0 0 16 16"><path d="m4.2 4.2 7.6 7.6M11.8 4.2l-7.6 7.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+  <symbol id="i-arrow-left" viewBox="0 0 16 16"><path d="M10 3.2 5.2 8 10 12.8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-arrow-right" viewBox="0 0 16 16"><path d="M2.7 8h10.6M9.5 4.2 13.3 8l-3.8 3.8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-chevron" viewBox="0 0 16 16"><path d="M3.8 6.2 8 10.4l4.2-4.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-chevron-right" viewBox="0 0 16 16"><path d="M6.2 3.8 10.4 8l-4.2 4.2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+  <symbol id="i-sparkle" viewBox="0 0 16 16"><path d="M8 1.8c.5 3.1 1.6 4.2 6.2 6.2-4.6 2-5.7 3.1-6.2 6.2-.5-3.1-1.6-4.2-6.2-6.2 4.6-2 5.7-3.1 6.2-6.2Z" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linejoin="round"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 16 16"><rect x="2.6" y="2.6" width="4.4" height="4.4" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="9" y="2.6" width="4.4" height="4.4" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="2.6" y="9" width="4.4" height="4.4" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M11.2 9.2v4M9.2 11.2h4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></symbol>
+  <symbol id="i-wand" viewBox="0 0 16 16"><path d="m2.8 13.2 7.4-7.4M8.9 4.5l2.6 2.6M11.8 2.2v2M10.8 3.2h2M4.2 3.2v1.6M3.4 4h1.6M12.2 10.2v1.6M11.4 11h1.6" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 16 16"><path d="M8 2.6 2.6 5.6 8 8.6l5.4-3L8 2.6Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M2.6 8.2 8 11.2l5.4-3M2.6 10.8 8 13.8l5.4-3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 16 16"><rect x="5.2" y="5.2" width="8.2" height="8.2" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.45"/><path d="M3.2 10.5V4.2c0-.6.4-1 1-1h6.3" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round"/></symbol>
+  <symbol id="i-check" viewBox="0 0 16 16"><path d="m3.2 8.4 3.1 3.1 6.5-7" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 16 16"><path d="M8 2.5 14 13H2L8 2.5Z" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linejoin="round"/><path d="M8 6.2v3.2M8 11.4h.01" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+  <symbol id="i-retry" viewBox="0 0 16 16"><path d="M12.8 6.2A5.1 5.1 0 1 0 13 9.7M12.8 2.8v3.6H9.2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-send-up" viewBox="0 0 16 16"><path d="M8 12.6V3.4M4.4 7 8 3.4 11.6 7" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 16 16"><rect x="4" y="4" width="8" height="8" rx="1.2" fill="currentColor"/></symbol>
+  <symbol id="i-plug" viewBox="0 0 16 16"><path d="M6 2.2v3.2M10 2.2v3.2M4.2 5.4h7.6v1.7a3.8 3.8 0 0 1-3.8 3.8 3.8 3.8 0 0 1-3.8-3.8V5.4ZM8 10.9v3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-selection" viewBox="0 0 16 16"><path d="M3.2 5.2V3.8c0-.3.3-.6.6-.6h1.4M11.2 3.2h1.4c.3 0 .6.3.6.6v1.4M13.2 10.8v1.4c0 .3-.3.6-.6.6h-1.4M4.8 12.8H3.4a.6.6 0 0 1-.6-.6v-1.4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><path d="m5 8.4 2.1 2.1L11.2 6" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</svg>
+
+<div class="app" id="app" data-screen="empty">
+  <header class="topbar" id="topbar">
+    <div class="header-meta">
+      <div class="header-title" id="headerTitle">New chat</div>
+      <div class="header-sub" id="headerSub">
+        <span class="status-inline" id="statusPill" data-state="warning">
+          <span class="status-dot"></span>
+          <span id="statusLabel">Connecting…</span>
+        </span>
+        <span class="header-sep" id="headerSep" hidden>·</span>
+        <span class="header-context" id="headerContext" hidden></span>
+      </div>
     </div>
-  </section>
-  <footer class="footer"><div class="status-chip" id="statusChip" data-state="connecting"><span class="status-dot"></span><span id="statusText">Connecting…</span></div><span class="build">0.3.0 · 1995</span></footer>
-</main>
+    <div class="header-actions">
+      <button class="icon-button" id="newChatButton" type="button" aria-label="Start a new chat" title="New chat" hidden></button>
+      <button class="icon-button" id="settingsButton" type="button" aria-label="Open settings" title="Settings"></button>
+    </div>
+  </header>
+
+  <main class="main" id="main">
+    <section class="view view-empty" id="emptyView" aria-label="Start a chat">
+      <div class="empty-hero">
+        <div class="empty-mark" id="emptyMark" aria-hidden="true"></div>
+        <h1 class="empty-heading">What are you changing?</h1>
+        <div class="suggestion-list" id="emptySuggestions"></div>
+      </div>
+      <div class="composer-host empty-composer" id="emptyComposerHost"></div>
+    </section>
+
+    <section class="view view-chat" id="chatView" aria-label="Assistant conversation" hidden>
+      <div class="transcript" id="transcript" aria-live="polite" aria-relevant="additions text"></div>
+      <div class="chat-bottom">
+        <div class="composer-hint" id="composerHint" hidden></div>
+        <div class="composer-host" id="chatComposerHost"></div>
+      </div>
+    </section>
+
+    <section class="view view-settings" id="settingsView" aria-label="Settings" hidden>
+      <header class="settings-header">
+        <button class="icon-button" id="settingsBack" type="button" aria-label="Back to assistant" title="Back"></button>
+        <h1>Settings</h1>
+        <button class="icon-button" id="settingsClose" type="button" aria-label="Close plugin" title="Close"></button>
+      </header>
+      <div class="settings-scroll">
+        <section class="settings-section">
+          <h2 class="settings-label">Connection</h2>
+          <div class="settings-card">
+            <div class="settings-row">
+              <span class="settings-row-title">Status</span>
+              <span class="status-pill" id="settingsStatusPill" data-state="warning"><span class="status-dot"></span><span id="settingsStatusLabel">Connecting…</span></span>
+            </div>
+            <div class="settings-row">
+              <label class="settings-row-title" for="portInput">Port</label>
+              <input class="text-input" id="portInput" type="text" readonly aria-label="Bridge port">
+            </div>
+            <div class="settings-row">
+              <div class="settings-row-copy">
+                <span class="settings-row-title">Bridge</span>
+                <span class="settings-row-subtitle" id="bridgeVersion">Local design bridge · v__PHOLLY_VERSION__</span>
+              </div>
+              <button class="secondary-button" id="reconnectButton" type="button">Reconnect</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="settings-section">
+          <h2 class="settings-label">Model</h2>
+          <div class="settings-card">
+            <div class="settings-row">
+              <label class="settings-row-title" for="modelSelect">Assistant model</label>
+              <select class="select-input" id="modelSelect" aria-label="Assistant model"></select>
+            </div>
+            <div class="settings-row">
+              <div class="settings-row-copy">
+                <label class="settings-row-title" for="apiKeyInput">API key</label>
+                <span class="settings-row-subtitle">Stored on this device only</span>
+              </div>
+              <input class="text-input" id="apiKeyInput" type="password" placeholder="••••••••••••" disabled aria-label="API key managed by the bridge">
+            </div>
+          </div>
+        </section>
+
+        <section class="settings-section">
+          <h2 class="settings-label">Behavior</h2>
+          <div class="settings-card">
+            <div class="settings-row">
+              <div class="settings-row-copy">
+                <span class="settings-row-title" id="confirmLabel">Confirm before editing</span>
+                <span class="settings-row-subtitle">Confirmation is not available from this bridge yet</span>
+              </div>
+              <button class="switch" id="confirmSwitch" type="button" role="switch" aria-checked="false" aria-labelledby="confirmLabel" disabled><span class="switch-thumb"></span></button>
+            </div>
+            <div class="settings-row">
+              <div class="settings-row-copy">
+                <span class="settings-row-title" id="selectLabel">Select changed layers</span>
+                <span class="settings-row-subtitle">Select the layers changed by a finished run</span>
+              </div>
+              <button class="switch" id="selectSwitch" type="button" role="switch" aria-checked="true" aria-labelledby="selectLabel"><span class="switch-thumb"></span></button>
+            </div>
+            <div class="settings-row">
+              <div class="settings-row-copy">
+                <span class="settings-row-title" id="expandLabel">Expand tool steps</span>
+                <span class="settings-row-subtitle">Expand finished runs with their tool steps</span>
+              </div>
+              <button class="switch" id="expandSwitch" type="button" role="switch" aria-checked="false" aria-labelledby="expandLabel"><span class="switch-thumb"></span></button>
+            </div>
+          </div>
+        </section>
+
+        <section class="settings-section">
+          <h2 class="settings-label">Appearance</h2>
+          <div class="settings-card">
+            <div class="settings-row">
+              <span class="settings-row-title">Theme</span>
+              <div class="segmented" role="group" aria-label="Theme">
+                <button type="button" id="themeLight" aria-pressed="false">Light</button>
+                <button type="button" id="themeDark" aria-pressed="false">Dark</button>
+                <button type="button" id="themeSystem" aria-pressed="true">System</button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <section class="view view-disconnected" id="disconnectedView" aria-label="Disconnected" hidden>
+      <div class="disconnected-body">
+        <div class="plug-tile" id="plugTile" aria-hidden="true"></div>
+        <h1 class="disconnected-title" id="disconnectedTitle">Can’t reach the bridge</h1>
+        <p class="disconnected-text" id="disconnectedText">Pholly lost its link to Figma on port <span id="disconnectedPort">1995</span>.<br>Nothing in your file has changed.</p>
+        <div class="recovery-card" id="recoveryCard">
+          <div class="recovery-row"><span class="recovery-number">1</span><div class="recovery-copy"><span class="recovery-title">Open the file in Figma</span><span class="recovery-text">Keep the design file open in the desktop app.</span></div></div>
+          <div class="recovery-row"><span class="recovery-number">2</span><div class="recovery-copy"><span class="recovery-title">Start the Pholly bridge</span><span class="recovery-text">Make sure it is running on this computer.</span></div></div>
+          <div class="recovery-row"><span class="recovery-number">3</span><div class="recovery-copy"><span class="recovery-title">Try again</span><span class="recovery-text">Pholly reconnects and picks up where you left off.</span></div></div>
+        </div>
+        <div class="disconnected-actions">
+          <button class="primary-button" id="tryAgainButton" type="button"></button>
+          <button class="secondary-button" id="openSettingsButton" type="button">Open settings</button>
+        </div>
+      </div>
+      <div class="composer-host disconnected-composer" id="disconnectedComposerHost"></div>
+    </section>
+  </main>
+</div>
+
+<div class="sr-only" id="liveRegion" aria-live="polite"></div>
 <script>
 /*__BRIDGE_HMAC__*/
-const endpoint='ws://localhost:__PHOLLY_PORT__/ws';
-const token='__PHOLLY_TOKEN__';
-const fallbackKey=`figma-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
-const statusChip=document.getElementById('statusChip');
-const statusText=document.getElementById('statusText');
-const fileName=document.getElementById('fileName');
-const pageName=document.getElementById('pageName');
-const selection=document.getElementById('selection');
-let ws;
-let info;
-let registrationTimer;
-let inflightKey='';
-let busy=false;
-let lastHello=null;
-let serverVerified=false;
-const pendingMethods=new Map();
-const busyText='This file is open in another plugin window · retrying';
-const panel=document.querySelector('.panel');
-let hugWidth=0;
-let hugHeight=0;
-function hug(){const width=Math.max(250,Math.ceil(panel.getBoundingClientRect().width));const height=Math.ceil(panel.getBoundingClientRect().height);if(!width||!height||(width===hugWidth&&height===hugHeight))return;hugWidth=width;hugHeight=height;parent.postMessage({pluginMessage:{type:'resize',width,height}},'*');}
-function setStatus(text,state){statusText.textContent=text;statusText.title=text;statusChip.dataset.state=state;hug();}
-function requestFileInfo(){parent.postMessage({pluginMessage:{type:'ready'}},'*');}
-function stopRegistration(){if(registrationTimer){clearInterval(registrationTimer);registrationTimer=undefined;}}
-function updateFileInfo(m){info=m;if(typeof m.name==='string'){fileName.textContent=m.name;fileName.classList.remove('muted');fileName.title=m.name;}if(typeof m.pageName==='string'){pageName.textContent=m.pageName;pageName.classList.remove('muted');pageName.title=m.pageName;}hug();}
-function beginHello(fileKey,meta){if(ws?.readyState!==1||!fileKey)return;if(fileKey===inflightKey)return;inflightKey=fileKey;lastHello=null;ws.send(JSON.stringify({type:'hello-begin',fileKey,...meta}));}
-/*
- * The server proves the file key to us in `ready`. Until that MAC verifies, a
- * message with a `method` is not a bridge request, even if something is
- * listening on the port. This is the other half of the token proof: the plugin
- * proves itself to the server, and the server proves itself to the plugin.
- */
-function verifyReady(m){
-  if(!lastHello||typeof m.mac!=='string'||m.fileKey!==lastHello.fileKey)return false;
-  const expected=hmacSha256Hex(token,`ready\u0000${lastHello.nonce}.${lastHello.serverNonce}\u0000${lastHello.fileKey}`);
-  return m.mac===expected;
-}
-function connect(){
-  stopRegistration();
-  inflightKey='';
-  lastHello=null;
-  serverVerified=false;
-  busy=false;
-  setStatus('Connecting…','connecting');
-  try{ws=new WebSocket(endpoint);}catch(error){setStatus('Connection blocked','error');setTimeout(connect,1500);return;}
-  ws.onopen=()=>{setStatus('Registering file…','connecting');beginHello(fallbackKey,{name:'Figma document',editorType:'figma'});requestFileInfo();registrationTimer=setInterval(requestFileInfo,500);};
-  ws.onerror=()=>setStatus('Bridge unavailable','error');
-  ws.onclose=()=>{stopRegistration();inflightKey='';lastHello=null;serverVerified=false;const retryBusy=busy;busy=false;setStatus(retryBusy?busyText:'Disconnected · retrying','error');setTimeout(connect,1500);};
-  ws.onmessage=e=>{
-    let m;
-    try{m=JSON.parse(e.data);}catch{return;}
-    if(m.type==='challenge'&&typeof m.nonce==='string'&&typeof m.serverNonce==='string'){
-      const fileKey=inflightKey;
-      if(!fileKey)return;
-      lastHello={nonce:m.nonce,serverNonce:m.serverNonce,fileKey};
-      const mac=hmacSha256Hex(token,`hello\u0000${m.nonce}\u0000${fileKey}`);
-      if(fileKey===inflightKey&&ws.readyState===1)ws.send(JSON.stringify({type:'hello',nonce:m.nonce,serverNonce:m.serverNonce,mac,fileKey}));
-      return;
-    }
-    if(m.type==='error'&&m.code==='FILE_BUSY'){busy=true;setStatus(busyText,'error');return;}
-    if(m.type==='error'&&(m.code==='UNAUTHORIZED'||m.code==='STALE_CHALLENGE')){
-      setStatus(m.code==='UNAUTHORIZED'?'Bridge rejected this token':'Challenge expired','error');
-      try{ws.close();}catch{}
-      return;
-    }
-    if(m.type==='ready'){
-      if(!serverVerified){
-        if(!verifyReady(m)){setStatus('Bridge failed the token check','error');try{ws.close();}catch{}return;}
-        serverVerified=true;
-      }
-      inflightKey='';
-      if(info&&m.fileKey===info.fileKey){stopRegistration();busy=false;setStatus('Connected','connected');}
-      else{requestFileInfo();}
-      return;
-    }
-    if(m.method){
-      if(!serverVerified){parent.postMessage({pluginMessage:{type:'response',id:m.id,ok:false,error:{code:'UNVERIFIED_BRIDGE',message:'The bridge has not proved it knows the plugin token'}}},'*');return;}
-      pendingMethods.set(m.id,m.method);
-      parent.postMessage({pluginMessage:{type:'request',id:m.id,method:m.method,params:m.params}},'*');
-    }
-  };
-}
-window.onmessage=e=>{const m=e.data.pluginMessage;if(m?.type==='selection'&&typeof m.count==='number'){selection.textContent=`${m.count} node${m.count===1?'':'s'}`;hug();}if(m?.type==='file-info'){updateFileInfo(m);if(ws?.readyState===1){const {type:_drop,...fileInfo}=m;beginHello(fileInfo.fileKey,fileInfo);}}if(m?.type==='response'&&ws?.readyState===1){const method=pendingMethods.get(m.id);pendingMethods.delete(m.id);if(method==='get_selection'&&m.ok&&Array.isArray(m.result))selection.textContent=`${m.result.length} node${m.result.length===1?'':'s'}`;if(method==='inspect_selection'&&m.ok&&typeof m.result?.selectionCount==='number')selection.textContent=`${m.result.selectionCount} node${m.result.selectionCount===1?'':'s'}`;if(method==='get_metadata'&&m.ok&&m.result)updateFileInfo(m.result);hug();ws.send(JSON.stringify(m));}};
-connect();
-requestAnimationFrame(hug);
+/*__UI_JS__*/
 </script>
 </body>
 </html>

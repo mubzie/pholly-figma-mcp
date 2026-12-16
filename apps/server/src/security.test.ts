@@ -1,12 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, type ChildProcess } from 'node:child_process';
-import { request } from 'node:http';
+import { createServer, request } from 'node:http';
 import { createHmac } from 'node:crypto';
 import { connect as connectTcp } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import WebSocket from 'ws';
+import { dispatchCli } from './cli.js';
+import { withConfigHome, withFakeFetch } from './test-scaffolding.js';
+import { writeConfigFile } from './config/store.js';
 
 const port = 21995;
 const token = 'integration-test-token';
@@ -133,6 +136,7 @@ test('/rpc requires the bearer token', async () => {
 test('rejects requests with a non-local Host header (DNS rebinding)', async () => {
   assert.equal((await httpGet('/files', { host: 'evil.example.com' })).status, 403);
   assert.equal((await httpGet('/ping', { host: 'evil.example.com' })).status, 403);
+  assert.equal((await httpGet('/config', { host: 'evil.example.com' })).status, 403);
   assert.equal((await httpGet('/prove?nonce=' + 'ab'.repeat(16), { host: 'evil.example.com' })).status, 403);
 });
 
@@ -257,4 +261,168 @@ test('drops a plugin that stops answering pings and lets the next hello take the
   } finally {
     pingChild.kill();
   }
+});
+
+test('GET /config requires bearer auth and redacts secrets', async () => {
+  const secretApiKey = 'sk-proj-super-secret-key-9999';
+  const configPort = 21997;
+  const serverChild = await startServer(
+    {
+      PHOLLY_LLM_BASE_URL: 'https://api.openai.com/v1',
+      PHOLLY_LLM_MODEL: 'gpt-4.1',
+      PHOLLY_LLM_API_KEY: secretApiKey
+    },
+    configPort
+  );
+
+  try {
+    // 1. Missing auth header -> 401
+    const unauthed = await fetch(`http://127.0.0.1:${configPort}/config`);
+    assert.equal(unauthed.status, 401);
+
+    // 2. Authorized request -> 200 with redacted secret
+    const authed = await fetch(`http://127.0.0.1:${configPort}/config`, {
+      headers: { authorization: `Bearer ${token}` }
+    });
+    assert.equal(authed.status, 200);
+    const bodyText = await authed.text();
+    assert.equal(bodyText.includes(secretApiKey), false);
+    const json = JSON.parse(bodyText);
+    assert.equal(json.llm.model, 'gpt-4.1');
+    assert.equal(json.llm.apiKey.fingerprint, '…9999');
+    assert.equal(json.llm.apiKey.configured, true);
+  } finally {
+    serverChild.kill();
+  }
+});
+
+test('server startup and config watcher write logs to stderr, keeping stdout clean for MCP stdio', async () => {
+  const stdioPort = 21998;
+  let stdoutData = '';
+  let stderrData = '';
+
+  const serverChild = await new Promise<ChildProcess>((resolve, reject) => {
+    const child = spawn(process.execPath, [serverEntry], {
+      env: {
+        ...process.env,
+        PHOLLY_PORT: String(stdioPort),
+        PHOLLY_TOKEN: token,
+        PHOLLY_LLM_BASE_URL: 'https://api.openai.com/v1',
+        PHOLLY_LLM_MODEL: 'gpt-4o',
+        PHOLLY_LLM_API_KEY: 'sk-dummy-1234'
+      },
+      stdio: ['pipe', 'pipe', 'pipe']
+    });
+
+    child.stdout?.on('data', chunk => { stdoutData += chunk.toString('utf8'); });
+    child.stderr?.on('data', chunk => { stderrData += chunk.toString('utf8'); });
+
+    let settled = false;
+    const deadline = Date.now() + 8000;
+    const probe = async () => {
+      if (Date.now() > deadline) {
+        if (!settled) { settled = true; reject(new Error('server did not start in time')); }
+        return;
+      }
+      try {
+        const res = await fetch(`http://127.0.0.1:${stdioPort}/ping`);
+        if (res.ok) {
+          if (!settled) { settled = true; resolve(child); }
+          return;
+        }
+      } catch {}
+      setTimeout(probe, 100);
+    };
+    child.on('exit', code => {
+      if (!settled) { settled = true; reject(new Error(`server exited early with code ${code}`)); }
+    });
+    void probe();
+  });
+
+  try {
+    assert.equal(stdoutData.trim(), '', 'stdout must be empty of non-JSON logs for MCP stdio compatibility');
+    assert.match(stderrData, /pholly-figma-mcp:/);
+  } finally {
+    serverChild.kill();
+  }
+});
+
+test('remote CLI commands do not leak token to an unproven leader on dummy listener', async () => {
+  await withConfigHome(async dir => {
+    const configPath = join(dir, 'pholly-figma-mcp', 'config.json');
+    writeConfigFile(configPath, {
+      version: 1,
+      llm: {
+        active: 'test',
+        profiles: {
+          test: {
+            baseUrl: 'http://127.0.0.1:11434/v1',
+            model: 'test-model'
+          }
+        }
+      }
+    });
+
+    const dummyPort = 28994;
+    const receivedRequests: Array<{ method?: string; url?: string; headers: Record<string, string | string[] | undefined> }> = [];
+
+    const dummyServer = createServer((req, res) => {
+      receivedRequests.push({ method: req.method, url: req.url, headers: req.headers });
+      if (req.url?.startsWith('/prove')) {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ mac: 'fake-invalid-mac-00000000000000000000000000000000' }));
+        return;
+      }
+      res.writeHead(404, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: 'Not found' }));
+    });
+
+    await new Promise<void>((resolve, reject) => {
+      dummyServer.listen(dummyPort, '127.0.0.1', () => resolve());
+      dummyServer.on('error', reject);
+    });
+
+    const originalFetch = globalThis.fetch;
+    try {
+      await withFakeFetch(
+        async (url, init) => {
+          const urlStr = String(url);
+          if (urlStr.includes(`127.0.0.1:${dummyPort}`) || urlStr.includes(`localhost:${dummyPort}`)) {
+            return originalFetch(url, init);
+          }
+          return new Response(JSON.stringify({ data: [{ id: 'test-model' }] }), { status: 200 });
+        },
+        async () => {
+          const origPort = process.env.PHOLLY_PORT;
+          process.env.PHOLLY_PORT = String(dummyPort);
+          const origLog = console.log;
+          const origErr = console.error;
+          console.log = () => {};
+          console.error = () => {};
+          try {
+            // 1. config show --remote
+            const showResult = await dispatchCli(['config', 'show', '--remote']);
+            assert.equal(showResult.exitCode, 1, 'show --remote must fail when leader proof fails');
+
+            // 2. doctor
+            const doctorResult = await dispatchCli(['doctor', '--json']);
+            assert.ok(doctorResult.exitCode === 0 || doctorResult.exitCode === 1);
+
+            // Verify no request received the bearer token!
+            assert.ok(receivedRequests.length > 0, 'requests should have been sent to probe');
+            for (const r of receivedRequests) {
+              assert.equal(r.headers.authorization, undefined, `Request to ${r.url} must never send authorization without leader proof`);
+            }
+          } finally {
+            console.log = origLog;
+            console.error = origErr;
+            if (origPort !== undefined) process.env.PHOLLY_PORT = origPort;
+            else delete process.env.PHOLLY_PORT;
+          }
+        }
+      );
+    } finally {
+      await new Promise(resolve => dummyServer.close(resolve));
+    }
+  });
 });

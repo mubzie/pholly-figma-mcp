@@ -14,6 +14,20 @@ test('rejects private, loopback, link-local, and metadata hosts on the first hop
   await assert.rejects(() => inlineImageSource('file:///etc/passwd'), /http\(s\)/);
 });
 
+test('the private-host opt-in unblocks loopback names but never metadata', async () => {
+  const previous = process.env.PHOLLY_ALLOW_PRIVATE_IMAGE_HOSTS;
+  process.env.PHOLLY_ALLOW_PRIVATE_IMAGE_HOSTS = '1';
+  try {
+    const fetcher: typeof fetch = async () => new Response(Buffer.from('png'), { status: 200, headers: { 'content-type': 'image/png' } });
+    const inlined = await inlineImageSource('http://localhost/logo.png', fetcher);
+    assert.equal(inlined, `data:image/png;base64,${Buffer.from('png').toString('base64')}`);
+    await assert.rejects(() => inlineImageSource('http://metadata.google.internal/computeMetadata/v1/', fetcher), /metadata/);
+  } finally {
+    if (previous === undefined) delete process.env.PHOLLY_ALLOW_PRIVATE_IMAGE_HOSTS;
+    else process.env.PHOLLY_ALLOW_PRIVATE_IMAGE_HOSTS = previous;
+  }
+});
+
 test('inlines a public image and preserves small data URIs', async () => {
   const fetcher: typeof fetch = async () => new Response(Buffer.from('png'), { status: 200, headers: { 'content-type': 'image/png' } });
   const inlined = await inlineImageSource('http://8.8.8.8/logo.png', fetcher);

@@ -23,6 +23,49 @@ export interface ConnectedFile {
   connectedAt: number;
 }
 
+export type AgentEvent =
+  | { kind: 'text-delta'; text: string }
+  | { kind: 'tool-start'; callId: string; name: string; arguments: unknown }
+  | { kind: 'tool-result'; callId: string; name: string; ok: boolean; summary: string }
+  | { kind: 'done'; text: string }
+  | { kind: 'stopped' }
+  | { kind: 'error'; code: string; message: string };
+
+export interface AgentSelection {
+  count: number;
+  nodeIds: string[];
+  truncated?: boolean;
+  pageId?: string;
+}
+
+export interface AgentPromptMessage {
+  type: 'prompt';
+  id: string;
+  text: string;
+  selection?: AgentSelection;
+}
+
+export interface AgentCancelMessage {
+  type: 'prompt-cancel';
+  id: string;
+}
+
+export interface AgentResetMessage {
+  type: 'prompt-reset';
+}
+
+export interface AgentInfoMessage {
+  type: 'agent-info';
+  configured: boolean;
+  model?: string;
+}
+
+export interface AgentEventMessage {
+  type: 'agent';
+  id: string;
+  event: AgentEvent;
+}
+
 export interface DesignNode {
   id?: string;
   key?: string;

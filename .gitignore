@@ -7,3 +7,5 @@ apps/server/plugin/
 pholly-figma-plugin/
 *.tgz
 .llm-wiki/
+playwright-report/
+test-results/
