@@ -22,6 +22,17 @@ Import `pholly-figma-plugin/manifest.json` into Figma through **Plugins → Deve
 
 If the token or port changes, run `setup` again, delete the old entry under **Plugins → Development**, and re-import. Figma caches a development plugin by id, and the id changes when the token changes.
 
+```bash
+# Inspect the stamped plugin ID suffix and allowed port without printing secrets
+cat pholly-figma-plugin/manifest.json
+
+# Start the bridge on the custom port (runs in the foreground; leave this shell open)
+PHOLLY_PORT=1996 npm start
+
+# In a second shell, re-stamp the plugin for that port (or a different token or target directory)
+PHOLLY_PORT=1996 node apps/server/dist/index.js setup pholly-figma-plugin
+```
+
 ```json
 {
   "pholly-figma": {
@@ -56,8 +67,14 @@ A running bridge and a connected Figma plugin are separate states. An MCP client
 pgrep -af 'apps/server/dist/index.js'
 ss -ltnp | grep 1995
 
+# Check parent processes (useful if an MCP client auto-respawns the bridge)
+ps -o pid,ppid,comm,args -p $(pgrep -d, -f 'apps/server/dist/index.js')
+
 # Bridge health. "files" is the number of registered plugins.
 curl -fsS http://127.0.0.1:1995/ping
+
+# Confirm port 1995 is free after stopping the bridge
+curl -s http://127.0.0.1:1995/ping || echo "port 1995 is free"
 
 # Which files are registered? Requires the bearer token.
 TOKEN=$(cat "${XDG_CONFIG_HOME:-$HOME/.config}/pholly-figma-mcp/token")
@@ -90,7 +107,18 @@ The plugin also has an in-plugin assistant box, so you can work directly inside 
 
 ### Fast Setup via CLI
 
-Run the interactive configuration wizard:
+In a local repo checkout (without a global install or `npm link -w @mubizzu/pholly-figma-mcp`), run the CLI directly with `node apps/server/dist/index.js`:
+
+```bash
+node apps/server/dist/index.js config init
+node apps/server/dist/index.js config path
+node apps/server/dist/index.js config show
+node apps/server/dist/index.js config test
+node apps/server/dist/index.js config migrate-key --profile <name>
+node apps/server/dist/index.js doctor
+```
+
+If `pholly-figma-mcp` is installed globally, you can invoke it directly:
 
 ```bash
 pholly-figma-mcp config init
