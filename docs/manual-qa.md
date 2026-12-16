@@ -43,7 +43,7 @@ This is a **manual** checklist. Nothing here runs in CI; `npm test` and `npm run
 
 | # | Do this | Expected (from code) | Result |
 |---|---|---|---|
-| 17 | `create_component` on a frame, then `create_instance`. | The instance appears under the current page unless `parentId` points elsewhere; both return serialized nodes. | ☐ |
+| 17 | `create_component` on a frame, then `create_instance`. | The instance appears under the current page unless `parentId` points elsewhere; with no `parentId` and no x/y it sits just to the right of its component; both return serialized nodes. | ☐ |
 | 18 | Pass a component-set id to `create_instance`. | Error `Node is not a component`. | ☐ |
 | 19 | `set_instance_properties` with a real variant key, then a wrong key. | The real key changes; the wrong key errors — record the message. Then `reset_instance_overrides`; expected overrides clear back to the main component. | ☐ |
 | 20 | `detach_instance`, then `render_design` reconcile using the old key. | Record whether the detached node still has `pholly-key`, and whether reconcile updates it or errors. | ☐ |
